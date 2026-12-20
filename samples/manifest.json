@@ -1,0 +1,26 @@
+{
+  "purpose": "Reference copies used in development, not redistributed",
+  "files": [
+    {
+      "filename": "pedestrian.mp4",
+      "url": "https://woven-visionai.github.io/wts-dataset-homepage/video/low/gal_3.mp4",
+      "description": "Woven Traffic Safety \u2014 staged pedestrian",
+      "size_bytes": 3984395,
+      "sha256": "94160f9dab6ce2a70a7651eb5ada599ae871cf2788f8ed69c2994ec3375dc967"
+    },
+    {
+      "filename": "normal.mp4",
+      "url": "https://media.roboflow.com/supervision/video-examples/vehicles.mp4",
+      "description": "Roboflow Supervision \u2014 motorway control",
+      "size_bytes": 35345757,
+      "sha256": "ac81100d9310bd4e9c02bc0b13b6492781d009742ced347766b2601be3c44ad4"
+    },
+    {
+      "filename": "conflict.mp4",
+      "url": "https://accidentbench.github.io/assets/videos/real-world/tbone%20(3).mp4",
+      "description": "ACCIDENT \u2014 two-car junction",
+      "size_bytes": 904997,
+      "sha256": "5bd9ce9b734dcc9b0eda0fb2f0dc98684748a3149907dd79c0ce2a3323ee31dc"
+    }
+  ]
+}

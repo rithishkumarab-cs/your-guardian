@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10171e"><title>Your Guardian | Road intelligence</title><link rel="stylesheet" href="/static/style.css"><link rel="preload" href="/static/guardian-drive.webp" as="image"><link rel="stylesheet" href="/static/cinematic.css"></head>
+<body>
+<div class="journey-backdrop" aria-hidden="true"><div class="journey-layer journey-one"></div><div class="journey-layer journey-two"></div><div class="journey-shade"></div></div>
+<div id="intro" class="intro cinematic-intro" role="dialog" aria-label="Your Guardian introduction" aria-modal="true">
+  <div class="intro-camera" aria-hidden="true">
+    <img class="intro-photo" src="/static/guardian-drive.webp" alt="">
+    <div class="hazard-target"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="intro-vignette" aria-hidden="true"></div>
+  <div class="intro-emergency" aria-hidden="true"></div>
+  <div class="intro-hud">
+    <span class="intro-simulation"><span class="mini-line"></span> Illustrative prevention sequence</span>
+    <div class="drive-status"><span class="drive-led"></span><span id="introPhase">Driving ahead</span></div>
+    <div class="drive-warning" id="introWarning" hidden><span class="warning-mark">!</span><div><strong>Vehicle ahead</strong><small>Potential conflict · Slow down</small></div></div>
+    <div class="drive-brake" id="introBrake" hidden><span class="brake-icon">●</span><div><strong>Braking</strong><small>Illustrated response to early warning</small></div><div class="brake-meter"><i></i></div></div>
+  </div>
+  <div class="intro-brand" id="introBrand"><div class="mark mark-large"><i></i><b></b></div><h1>Your<span> Guardian</span></h1><div class="tagline">See the danger before it happens.</div></div>
+  <div class="intro-sequence-track" aria-hidden="true"><i></i></div>
+  <button id="skipIntro" class="skip" type="button">Skip intro <span>→</span></button>
+</div>
+<header class="topbar">
+  <a class="brand" href="#" id="brandHome" aria-label="Your Guardian home"><div class="mark"><i></i><b></b></div><div><strong>Your<span> Guardian</span></strong><small>ROAD INTELLIGENCE</small></div></a>
+  <nav class="nav"><button class="nav-item active" id="navHome" type="button">Workspace</button><button class="nav-item" id="navAnalysis" type="button" disabled>Analysis</button></nav>
+  <div class="local"><button type="button" id="motionToggle" class="motion-toggle" aria-pressed="false" title="Pause background motion" aria-label="Pause background motion"><span class="motion-symbol" aria-hidden="true"></span><span class="motion-label">Scenery</span></button><span class="status-dot"></span><span>Local processing</span></div>
+</header>
+<main>
+<section id="home" class="page home-page">
+  <div class="hero">
+    <div class="hero-copy"><div class="eyebrow"><span class="mini-line"></span> PREDICTIVE ROAD SAFETY</div><h1>See the danger<br>before it <em>happens.</em></h1><p>Analyze real road footage. Track movement, anticipate conflicts and reveal the moment a warning is needed.</p><div class="hero-sub"><span class="route-icon" aria-hidden="true"></span> Video intelligence, running entirely on your device.</div></div>
+    <div class="hero-art cinematic-art" aria-hidden="true"></div>
+  </div>
+  <div class="workspace-grid">
+    <div class="upload card" id="dropZone"><div class="section-heading"><h2>Analyze footage</h2><span class="quiet">MP4 recommended</span></div><div class="upload-area"><div class="upload-symbol"><span></span><b>↑</b></div><h3>Bring your road into focus</h3><p>Drop a video here or upload from your computer.</p><button class="primary" id="browse" type="button">Choose video <span>→</span></button><input id="fileInput" type="file" accept="video/*,.mkv,.avi,.mov,.m4v" hidden><small>Up to 500 MB · stationary camera recommended</small></div><p class="error" id="homeError" role="alert" hidden></p></div>
+    <div class="samples card"><div class="section-heading"><h2>Sample footage</h2></div><button class="sample" data-sample="pedestrian" type="button"><div class="sample-icon pedestrian-icon" aria-hidden="true"><i></i><b></b></div><div class="sample-label"><strong>Pedestrian crossing</strong><span id="pedestrianStatus">Checking sample…</span></div><span class="sample-arrow">→</span></button><button class="sample" data-sample="conflict" type="button"><div class="sample-icon conflict-icon" aria-hidden="true"><i></i><b></b></div><div class="sample-label"><strong>Road conflict</strong><span id="conflictStatus">Checking sample…</span></div><span class="sample-arrow">→</span></button><button class="sample" data-sample="normal" type="button"><div class="sample-icon normal-icon" aria-hidden="true"><i></i><b></b></div><div class="sample-label"><strong>Normal traffic</strong><span id="normalStatus">Checking sample…</span></div><span class="sample-arrow">→</span></button><div class="sample-help" id="sampleHelp" hidden>Install sample videos with <code>python setup_assets.py --samples</code>, or upload your own footage. <a href="https://media.roboflow.com/supervision/video-examples/vehicles.mp4" target="_blank" rel="noopener noreferrer">Normal video source ↗</a> <a href="https://accidentbench.github.io/assets/videos/real-world/tbone%20(3).mp4" target="_blank" rel="noopener noreferrer">Conflict video source ↗</a> <a href="https://woven-visionai.github.io/wts-dataset-homepage/video/low/gal_3.mp4" target="_blank" rel="noopener noreferrer">Staged pedestrian video source ↗</a></div></div>
+  </div>
+  <footer><span>Your Guardian · Local prototype</span><span id="modelHome">Checking detector…</span></footer>
+</section>
+<section id="analysis" class="page analysis-page" hidden>
+  <div class="analysis-heading"><div><button class="back" id="backHome" type="button">← Workspace</button><h1 id="videoTitle">Video analysis</h1><p id="videoSubtitle">Prepare your source footage</p></div><div class="heading-actions"><button class="secondary" type="button" id="changeVideo">New video</button><button class="primary" id="startBtn" type="button">Start AI analysis <span>→</span></button></div></div>
+  <div class="analysis-grid">
+    <div class="video-panel card">
+      <div class="video-top"><div class="source"><span class="camera-icon"></span><strong>Source footage</strong></div><div id="runBadge" class="run-badge"><i></i> Ready</div></div>
+      <div id="stage" class="stage"><video id="preview" controls playsinline preload="metadata"></video><canvas id="canvas" hidden></canvas><div id="stageMessage" class="stage-message" hidden><span></span><strong>Loading video…</strong></div><div id="videoTime" class="video-time" hidden>00:00.000 · F0</div><div class="review-badge" id="reviewBadge" hidden>RECORDED ALERT FRAME</div></div>
+      <div class="player-controls" id="playerControls" hidden><button class="icon-button" id="togglePause" title="Pause analysis" aria-label="Pause analysis" data-icon="pause"></button><span id="timeLabel" class="time-text">00:00</span><div class="progress-track" aria-label="Analysis progress"><div id="progressFill"></div></div><span id="duration" class="time-text">--:--</span><button id="fullScreen" class="icon-button" title="Full screen" aria-label="Full screen">⛶</button></div>
+      <div class="view-controls"><div class="toggles"><label><input id="boxesToggle" type="checkbox" checked> Objects</label><label><input id="trailsToggle" type="checkbox" checked> Paths</label><label><input id="soundToggle" type="checkbox" checked> Voice alerts</label></div><span class="quiet" id="frameLabel">Awaiting analysis</span></div>
+      <div id="analysisError" class="error panel-error" role="alert" hidden></div>
+    </div>
+    <aside class="intelligence">
+      <div class="risk-card card" id="riskCard">
+        <div class="section-heading"><h2>Conflict intelligence</h2><span class="signal" id="signal"><i></i><i></i><i></i></span></div>
+        <div class="risk-status" id="riskStatus"><div class="status-emblem" id="statusEmblem">◎</div><div><strong id="riskTitle">Awaiting video</strong><p id="riskDetail">Start analysis to evaluate movement.</p></div></div>
+        <div id="riskDetails" hidden><div class="pair" id="riskPair"></div><div class="risk-estimate"><span>Estimated time to conflict</span><strong id="ttc">—</strong><small>Image-plane projection</small></div><div class="risk-meta"><span>Prediction frame</span><strong id="riskFrame">—</strong><span>Video timestamp</span><strong id="riskTime">—</strong></div><p class="risk-reason" id="riskReason"></p>
+          <div class="risk-meta warning-evidence">
+            <span>First warning (source)</span><strong id="firstWarning">—</strong>
+            <span>Predicted conflict (source)</span><strong id="predictedTime">—</strong>
+            <span>After frame processing</span><strong id="remainingTime">—</strong>
+            <span>Road users at risk</span><strong id="riskUsers">—</strong>
+          </div>
+          <p class="budget-note" id="budgetNote"></p><p class="voice-note" id="voiceStatus"></p>
+          <details class="response-details" id="responseDetails"><summary>Response feasibility (assumed values)</summary>
+            <p class="quiet">Optional what-if for one vehicle; user-supplied values, not measured from the video.</p>
+            <label>Speed (km/h)<input id="scenarioSpeed" type="number" min="1" max="200" step="1" placeholder="Enter speed"></label>
+            <label>Available distance (m)<input id="scenarioDist" type="number" min="0" max="2000" step="0.1" placeholder="Enter distance"></label>
+            <label>Assumed delivery delay (ms)<input id="scenarioDelivery" type="number" min="0" max="10000" step="10" value="150"></label>
+            <p class="budget-note" id="scenarioResult">No calibrated distance or speed available.</p>
+          </details>
+          <div id="outcomePanel" class="outcome-panel" hidden>
+            <div class="section-heading"><h2>Observed outcome</h2></div>
+            <p id="outcomeSummary" class="quiet">Select an alert after analysis and inspect the original footage.</p>
+            <div id="outcomeActions" class="outcome-actions"><button type="button" class="secondary" id="markContact">Review &amp; mark contact</button><button type="button" class="secondary" id="markNoContact">No observed collision</button></div>
+            <div id="contactControls" hidden><p class="quiet">Pause the original footage at first visible contact, then record its time.</p><div class="outcome-actions"><button type="button" class="secondary" id="prevSourceFrame">−1 frame</button><button type="button" class="secondary" id="nextSourceFrame">+1 frame</button></div><strong id="contactTime">—</strong><div class="outcome-actions"><button type="button" class="primary" id="saveContact">Mark contact</button><button type="button" class="secondary" id="cancelContact">Cancel</button></div></div>
+          </div></div>
+      </div>
+      <div class="card telemetry"><div class="section-heading"><h2>Processing</h2><span class="quiet" id="modelLabel">YOLOX</span></div><div class="metric-grid"><div><span>Active tracks</span><strong id="tracksMetric">—</strong></div><div><span>Processing FPS</span><strong id="fpsMetric">—</strong></div><div><span>Frame latency</span><strong id="latencyMetric">—</strong></div><div><span>Alerts generated</span><strong id="alertsMetric">0</strong></div></div><div class="timing-note" id="timingNote">Measured during analysis.</div><div class="timing-note" id="detailNote"></div><div class="timing-note capacity-note" id="capacityNote"></div></div>
+      <div class="card alert-log"><div class="section-heading"><h2>Alert timeline</h2><span class="count" id="logCount">0</span></div><div id="logEmpty" class="empty-log"><div class="empty-ring"></div><p>Alerts will appear here when predicted paths conflict.</p></div><div id="eventList" class="event-list"></div><button class="secondary export" id="exportBtn" type="button" disabled>Export evidence ↓</button></div>
+    </aside>
+  </div>
+  <div class="analysis-footer"><span><span class="status-dot"></span> Causal analysis · no future frames used</span><span id="sourceMeta">Source time · Fixed-camera prototype</span></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/app.js" defer></script>
+</body></html>

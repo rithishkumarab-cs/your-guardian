@@ -1,0 +1,45 @@
+# Local environments and generated Python data
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+# IDE and computer-specific settings
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.part
+# Raw/private/third-party footage and user-created outputs
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.m4v
+uploads/
+input/
+outputs/
+temp/
+results/*
+!results/TEST_REPORT.md
+!results/upgrade_validation.json
+!results/upgrade_conflict_evidence.json
+# Credentials, archives and local backups
+*.pem
+*.key
+*.pfx
+credentials.json
+secrets.json
+*.zip
+*.7z
+*.bak
+# Official ONNX model files, local UI images and prompt WAVs are TRACKED.

@@ -1,0 +1,93 @@
+/* Incremental visual layer. Existing dashboard structure, logo, controls and
+   conflict colours remain intact. Only compositor-friendly photo transforms
+   are animated, not video decoding or extra CNN passes. */
+html{background:#102330}
+body{position:relative;isolation:isolate;background:transparent;min-height:100vh}
+body.intro-active{overflow:hidden}
+.journey-backdrop{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;background:#102c3b}
+.journey-layer{position:absolute;inset:0;background: url('/static/guardian-journey.webp') center 48% / cover no-repeat;transform:scale(1.065);will-change:transform,opacity}
+.journey-one{animation:journey-forward 32s linear infinite}
+.journey-two{animation:journey-forward 32s -16s linear infinite}
+@keyframes journey-forward{0%{opacity:0;transform:scale(1.04) translate3d(1.2%,0,0)}12%{opacity:1}50%{opacity:1}62%{opacity:0}100%{opacity:0;transform:scale(1.34) translate3d(-1.8%,.8%,0)}}
+.journey-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,19,31,.85),rgba(7,24,37,.58) 50%,rgba(4,15,26,.72)),linear-gradient(0deg,rgba(4,16,27,.82),transparent 75%)}
+.scenery-paused .journey-layer{animation-play-state:paused}
+.scenery-paused .journey-one{opacity:1}
+.scenery-paused .journey-two{opacity:0}
+.topbar{background:rgba(7,23,35,.94);border-color:#45616b75}
+.card{background:linear-gradient(145deg,rgba(13,33,47,.94),rgba(11,26,39,.91));border-color:#55717a80;box-shadow:0 14px 35px #0003}
+.hero{background:linear-gradient(90deg,rgba(6,23,34,.97),rgba(7,25,38,.89) 35%,rgba(7,25,38,.36) 66%,rgba(7,25,38,.04)),url('/static/guardian-journey.webp') center 47%/cover no-repeat;border-color:#607e8875;box-shadow:0 18px 44px #0004}
+.hero-art.cinematic-art{background:none;min-height:280px;mask-image:none}
+.hero-copy{z-index:1}
+.upload-area{background:linear-gradient(150deg,#0c2637c4,#112a36a6);border-color:#678b9588}
+.sample{background:#112c3cbd;border-color:#55778375}
+.local{gap:9px}
+.motion-toggle{display:flex;align-items:center;gap:7px;background:#193544cc;color:#cfe6e7;border:1px solid #537581;border-radius:7px;padding:7px 9px;font:inherit;cursor:pointer;white-space:nowrap;margin-right:6px}
+.motion-toggle:hover{border-color:var(--mint);color:var(--mint)}
+.motion-symbol{width:12px;height:12px;border-left:3px solid currentColor;border-right:3px solid currentColor}
+.scenery-paused .motion-symbol{width:12px;height:12px;border:0;background:currentColor;clip-path:polygon(15% 0,100% 50%,15% 100%)}
+.metric-grid>div{background:rgba(8,25,37,.92);border-color:#405966}
+.risk-card.watch{background:linear-gradient(145deg,#3a2d20f2,#251f19f2)}
+.risk-card.alert{background:linear-gradient(145deg,#42232bf7,#2c202cf5)}
+#modelLabel{white-space:normal;text-align:right;overflow-wrap:anywhere;max-width:64%;line-height:1.3}
+.cinematic-intro{background:#061925;isolation:isolate;transition:opacity .7s ease,visibility .7s;z-index:100}
+.intro-camera{position:absolute;width:max(100vw,177.68vh);height:auto;aspect-ratio:1672/941;top:50%;left:50%;transform:translate(-50%,-50%) scale(1.02);transform-origin:58% 51%;will-change:transform}
+.intro-photo{display:block;width:100%;height:100%;object-fit:cover}
+.playing .intro-camera{animation:cinematic-drive 6.65s linear both}
+@keyframes cinematic-drive{
+  0%{transform:translate(-50%,-50%) scale(1.02)}
+  22%{transform:translate(-50%,-50%) scale(1.16)}
+  46%{transform:translate(-50%,-50%) scale(1.36)}
+  53%{transform:translate(-50%,-49.4%) scale(1.395) rotate(-.35deg)}
+  64%{transform:translate(-50%,-50%) scale(1.40) rotate(0)}
+  100%{transform:translate(-50%,-50%) scale(1.40)}
+}
+.hazard-target{position:absolute;left:54.45%;top:45.5%;width:7.5%;height:11.4%;opacity:0;filter:drop-shadow(0 0 9px #ff6975)}
+.hazard-target i{position:absolute;width:27%;height:27%;border:0 solid #ff717c}
+.hazard-target i:nth-child(1){left:0;top:0;border-left-width:3px;border-top-width:3px}
+.hazard-target i:nth-child(2){right:0;top:0;border-right-width:3px;border-top-width:3px}
+.hazard-target i:nth-child(3){left:0;bottom:0;border-left-width:3px;border-bottom-width:3px}
+.hazard-target i:nth-child(4){right:0;bottom:0;border-right-width:3px;border-bottom-width:3px}
+.playing .hazard-target{animation:hazard-reveal 6.65s linear both}
+@keyframes hazard-reveal{0%,21%{opacity:0}25%,45%{opacity:1}49%,100%{opacity:0}}
+.intro-vignette{position:absolute;inset:0;background:linear-gradient(0deg,#030f18d4 0%,transparent 30%,transparent 63%,#05121c9c 100%),radial-gradient(ellipse at 56% 45%,transparent 32%,#030c1577 100%);pointer-events:none}
+.intro-emergency{position:absolute;inset:0;box-shadow:inset 0 0 92px 22px #ff475c66;opacity:0;pointer-events:none}
+.playing .intro-emergency{animation:emergency-glow 6.65s linear both}
+@keyframes emergency-glow{0%,21%{opacity:0}27%,45%{opacity:.85}50%,100%{opacity:0}}
+.intro-hud{position:absolute;inset:0;z-index:2;pointer-events:none;transition:opacity .5s}
+.intro-simulation{position:absolute;top:35px;left:clamp(20px,4vw,64px);display:flex;align-items:center;gap:10px;font-size:12px;color:#d8ebec;letter-spacing:.09em;text-transform:uppercase;text-shadow:0 1px 8px #000;line-height:1.4}
+.drive-status{position:absolute;top:33px;right:clamp(20px,4vw,64px);display:flex;align-items:center;gap:8px;color:#e0f0ed;font-size:14px;font-weight:600;background:#0b202cba;border:1px solid #79959e99;padding:8px 13px;border-radius:20px}
+.drive-led{width:8px;height:8px;border-radius:50%;background:#6fe7c6;box-shadow:0 0 9px #6fe7c6}
+.drive-warning,.drive-brake{position:absolute;left:50%;bottom:20%;transform:translateX(-50%);display:flex;align-items:center;gap:13px;padding:14px 21px;min-width:min(320px,82vw);border:1px solid #ff8a90a8;background:#301823e6;box-shadow:0 6px 35px #0006;border-radius:12px;animation:cinematic-enter .35s ease-out both}
+.drive-warning strong,.drive-brake strong{display:block;font-size:19px;color:#fff;letter-spacing:-.02em}
+.drive-warning small,.drive-brake small{display:block;font-size:12px;color:#ecd4d7;margin-top:3px}
+.warning-mark,.brake-icon{width:40px;height:40px;border-radius:8px;background:#9f3545;display:grid;place-items:center;color:white;font-size:27px;font-weight:700;flex:none}
+.drive-brake{background:#102f30ed;border-color:#84e6cbac}
+.drive-brake small{color:#c8e9df}
+.brake-icon{background:#1e6659;color:#c9ffed}
+.brake-meter{height:4px;position:absolute;left:17px;right:17px;bottom:6px;background:#43635e;border-radius:4px;overflow:hidden}
+.brake-meter i{display:block;height:100%;width:100%;background:var(--mint);transform-origin:left;animation:braking-progress 1.6s linear both}
+@keyframes braking-progress{from{transform:scaleX(.15)}to{transform:scaleX(1)}}
+@keyframes cinematic-enter{from{opacity:0;translate:0 8px}to{opacity:1;translate:0 0}}
+.intro-brand{position:relative;z-index:4;opacity:0;transform:translateY(10px) scale(.97);text-align:center;transition:opacity .75s,transform .75s;padding:28px 36px;background:radial-gradient(ellipse,#0b2130e6 0,transparent 73%)}
+.intro-brand h1{margin:15px 0 8px}
+.cinematic-intro.reveal-brand .intro-brand{opacity:1;transform:translateY(0) scale(1)}
+.cinematic-intro.reveal-brand .intro-hud{opacity:0}
+.cinematic-intro.reveal-brand .intro-vignette{background:#071c29b8}
+.intro-sequence-track{position:absolute;bottom:43px;left:clamp(20px,4vw,64px);width:min(180px,40vw);height:3px;background:#b6d3d34f;border-radius:4px;overflow:hidden}
+.intro-sequence-track i{width:100%;height:100%;display:block;background:#8fe9d5;transform-origin:left;transform:scaleX(0)}
+.playing .intro-sequence-track i{animation:sequence-progress 6.65s linear both}
+@keyframes sequence-progress{to{transform:scaleX(1)}}
+.cinematic-intro .skip{background:#0e2638d9;border-color:#7a98a6;padding:9px 15px}
+@media(max-width:690px){.intro-simulation{font-size:10px;max-width:45%;top:22px}.drive-status{right:14px;top:20px;font-size:11px;padding:7px 9px}.drive-warning,.drive-brake{min-width:0;width:85%;bottom:22%}.motion-label{display:none}.motion-toggle{margin-right:0;padding:7px}.hero{background-position:54% 50%;background-image:linear-gradient(95deg,#0a2334ee,#0a23349c),url('/static/guardian-journey.webp')}}
+@media(prefers-reduced-motion:reduce){.journey-layer{animation:none!important;transform:none;will-change:auto}.journey-two{opacity:0}.journey-one{opacity:1}.intro{display:none}}
+.hazard-phase .drive-led{background:#ff7181;box-shadow:0 0 11px #ff7181}
+.brake-phase .drive-led{background:#6fe7c6}
+.intro-brand h1 span{color:var(--mint)}
+/* Move the actual hero scenery as well as the page-level backdrop. */
+.hero{background:#102735;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(6,23,34,.97),rgba(7,25,38,.86) 35%,rgba(7,25,38,.31) 66%,rgba(7,25,38,.04));pointer-events:none}
+.hero-art.cinematic-art{display:block;position:absolute;inset:0;z-index:-2;min-height:0;background:url('/static/guardian-journey.webp') center 47%/cover no-repeat;transform:scale(1.03);animation:hero-cruise 25s ease-in-out infinite alternate;will-change:transform}
+@keyframes hero-cruise{from{transform:scale(1.03) translateX(0)}to{transform:scale(1.2) translateX(-1%)}}
+.scenery-paused .hero-art.cinematic-art{animation-play-state:paused}
+@media(max-width:690px){.hero::before{background:linear-gradient(95deg,#0a2334e9,#0a23349c)}}
+@media(prefers-reduced-motion:reduce){.hero-art.cinematic-art{animation:none!important;will-change:auto}}

@@ -1,0 +1,329 @@
+{
+  "product": "Your Guardian",
+  "model": "yolox_s.onnx",
+  "source": "Road conflict",
+  "source_fps": 25,
+  "analysis_fps": 12.5,
+  "completed": true,
+  "source_ended_early": false,
+  "frames_processed": 75,
+  "warning_count": 2,
+  "episodes": 1,
+  "method": "Causal YOLOX detection, multi-object association, image-plane constant velocity conflict estimates",
+  "limitations": "Not calibrated physical TTC; collision or prevention not established. Alert timestamps are source-video timestamps; decoder or FPS fallback.",
+  "alerts": [
+    {
+      "key": "1-2",
+      "ids": [
+        1,
+        2
+      ],
+      "labels": [
+        "car",
+        "car"
+      ],
+      "ttc": 0.661,
+      "closest_normalized": 0.539,
+      "confidence": 0.91,
+      "point": [
+        982,
+        677.8
+      ],
+      "radius": [
+        195.7,
+        61.6
+      ],
+      "paths": [
+        [
+          [
+            1468.1,
+            1008.8
+          ],
+          [
+            998.5,
+            708.2
+          ]
+        ],
+        [
+          [
+            396.9,
+            589.2
+          ],
+          [
+            965.6,
+            647.4
+          ]
+        ]
+      ],
+      "memory": false,
+      "history_span": 0.16,
+      "fit_residual": 0.034,
+      "observed_peers": 2,
+      "predicted_conflict_time": 0.821,
+      "reason": "Projected contact footprints converge in the same time window.",
+      "level": "advisory",
+      "episode_id": 1,
+      "first_warning_time": 0.16,
+      "event_id": 1,
+      "time": 0.16,
+      "frame": 4,
+      "latency_ms": 134.3,
+      "timing_budget": {
+        "estimated_after_processing_s": 0.527,
+        "assumed_reaction_s": 2.5,
+        "after_reaction_s": -1.973,
+        "timing_status": "insufficient_reaction_window",
+        "metric_stopping_feasibility": "unknown_without_calibration"
+      },
+      "local_frame_request_ms": 142,
+      "voice_message": "Caution. Vehicle conflict ahead.",
+      "voice_status": "local_audio_started",
+      "timestamp_method": "Decoder presentation timestamp",
+      "tracks": [
+        {
+          "id": 1,
+          "label": "car",
+          "confidence": 0.91,
+          "box": [
+            1253.2,
+            683,
+            1682.9,
+            1008.8
+          ],
+          "anchor": [
+            1468.1,
+            1008.8
+          ],
+          "trail": [
+            [
+              1582,
+              1079
+            ],
+            [
+              1521.4,
+              1072.6
+            ],
+            [
+              1468.1,
+              1008.8
+            ]
+          ],
+          "visible": true,
+          "age": 0,
+          "hits": 3
+        },
+        {
+          "id": 2,
+          "label": "car",
+          "confidence": 0.911,
+          "box": [
+            166.9,
+            379.2,
+            626.8,
+            589.2
+          ],
+          "anchor": [
+            396.9,
+            589.2
+          ],
+          "trail": [
+            [
+              259.5,
+              575.3
+            ],
+            [
+              325.8,
+              580.2
+            ],
+            [
+              396.9,
+              589.2
+            ]
+          ],
+          "visible": true,
+          "age": 0,
+          "hits": 3
+        }
+      ],
+      "observed_outcome": {
+        "kind": "contact",
+        "time": 0.68,
+        "method": "manual original-footage review after analysis"
+      },
+      "source_lead_s": 0.52,
+      "compute_adjusted_lead_s": 0.386
+    },
+    {
+      "key": "1-2",
+      "ids": [
+        1,
+        2
+      ],
+      "labels": [
+        "car",
+        "car"
+      ],
+      "ttc": 0.276,
+      "closest_normalized": 0.701,
+      "confidence": 0.915,
+      "point": [
+        1042.6,
+        661.3
+      ],
+      "radius": [
+        186.2,
+        59.4
+      ],
+      "paths": [
+        [
+          [
+            1291.2,
+            831.7
+          ],
+          [
+            1133.9,
+            667.2
+          ]
+        ],
+        [
+          [
+            695.1,
+            624.9
+          ],
+          [
+            951.4,
+            655.5
+          ]
+        ]
+      ],
+      "memory": false,
+      "history_span": 0.48,
+      "fit_residual": 0.023,
+      "observed_peers": 2,
+      "predicted_conflict_time": 0.756,
+      "reason": "Projected contact footprints converge in the same time window.",
+      "level": "critical",
+      "episode_id": 1,
+      "first_warning_time": 0.16,
+      "event_id": 2,
+      "time": 0.48,
+      "frame": 12,
+      "latency_ms": 131.5,
+      "timing_budget": {
+        "estimated_after_processing_s": 0.145,
+        "assumed_reaction_s": 2.5,
+        "after_reaction_s": -2.356,
+        "timing_status": "insufficient_reaction_window",
+        "metric_stopping_feasibility": "unknown_without_calibration"
+      },
+      "local_frame_request_ms": 137,
+      "voice_status": "voice_already_playing",
+      "timestamp_method": "Decoder presentation timestamp",
+      "tracks": [
+        {
+          "id": 1,
+          "label": "car",
+          "confidence": 0.915,
+          "box": [
+            1118.1,
+            537.3,
+            1464.3,
+            831.7
+          ],
+          "anchor": [
+            1291.2,
+            831.7
+          ],
+          "trail": [
+            [
+              1582,
+              1079
+            ],
+            [
+              1521.4,
+              1072.6
+            ],
+            [
+              1468.1,
+              1008.8
+            ],
+            [
+              1422.4,
+              987.4
+            ],
+            [
+              1373.4,
+              927.7
+            ],
+            [
+              1331.9,
+              876.1
+            ],
+            [
+              1291.2,
+              831.7
+            ]
+          ],
+          "visible": true,
+          "age": 0,
+          "hits": 7
+        },
+        {
+          "id": 2,
+          "label": "car",
+          "confidence": 0.922,
+          "box": [
+            445,
+            402.9,
+            945.2,
+            624.9
+          ],
+          "anchor": [
+            695.1,
+            624.9
+          ],
+          "trail": [
+            [
+              259.5,
+              575.3
+            ],
+            [
+              325.8,
+              580.2
+            ],
+            [
+              396.9,
+              589.2
+            ],
+            [
+              467.6,
+              593
+            ],
+            [
+              542.8,
+              604.3
+            ],
+            [
+              618.9,
+              611.8
+            ],
+            [
+              695.1,
+              624.9
+            ]
+          ],
+          "visible": true,
+          "age": 0,
+          "hits": 7
+        }
+      ],
+      "observed_outcome": {
+        "kind": "contact",
+        "time": 0.68,
+        "method": "manual original-footage review after analysis"
+      },
+      "source_lead_s": 0.52,
+      "compute_adjusted_lead_s": 0.386
+    }
+  ]
+}

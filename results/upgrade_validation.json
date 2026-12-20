@@ -1,0 +1,308 @@
+{
+  "conflict": {
+    "processed_frames": 75,
+    "processing_fps": 10.33,
+    "first_warning": 0.16,
+    "alerts": [
+      {
+        "key": "1-2",
+        "ids": [
+          1,
+          2
+        ],
+        "labels": [
+          "car",
+          "car"
+        ],
+        "ttc": 0.661,
+        "closest_normalized": 0.539,
+        "confidence": 0.91,
+        "point": [
+          982.0,
+          677.8
+        ],
+        "radius": [
+          195.7,
+          61.6
+        ],
+        "paths": [
+          [
+            [
+              1468.1,
+              1008.8
+            ],
+            [
+              998.5,
+              708.2
+            ]
+          ],
+          [
+            [
+              396.9,
+              589.2
+            ],
+            [
+              965.6,
+              647.4
+            ]
+          ]
+        ],
+        "memory": false,
+        "history_span": 0.16,
+        "fit_residual": 0.034,
+        "observed_peers": 2,
+        "predicted_conflict_time": 0.821,
+        "reason": "Projected contact footprints converge in the same time window.",
+        "level": "advisory",
+        "episode_id": 1,
+        "first_warning_time": 0.16,
+        "event_id": 1,
+        "time": 0.16,
+        "frame": 4,
+        "latency_ms": 86.2,
+        "timing_budget": {
+          "estimated_after_processing_s": 0.575,
+          "assumed_reaction_s": 2.5,
+          "after_reaction_s": -1.925,
+          "timing_status": "insufficient_reaction_window",
+          "metric_stopping_feasibility": "unknown_without_calibration"
+        }
+      },
+      {
+        "key": "1-2",
+        "ids": [
+          1,
+          2
+        ],
+        "labels": [
+          "car",
+          "car"
+        ],
+        "ttc": 0.276,
+        "closest_normalized": 0.701,
+        "confidence": 0.915,
+        "point": [
+          1042.6,
+          661.3
+        ],
+        "radius": [
+          186.2,
+          59.4
+        ],
+        "paths": [
+          [
+            [
+              1291.2,
+              831.7
+            ],
+            [
+              1133.9,
+              667.2
+            ]
+          ],
+          [
+            [
+              695.1,
+              624.9
+            ],
+            [
+              951.4,
+              655.5
+            ]
+          ]
+        ],
+        "memory": false,
+        "history_span": 0.48,
+        "fit_residual": 0.023,
+        "observed_peers": 2,
+        "predicted_conflict_time": 0.756,
+        "reason": "Projected contact footprints converge in the same time window.",
+        "level": "critical",
+        "episode_id": 1,
+        "first_warning_time": 0.16,
+        "event_id": 2,
+        "time": 0.48,
+        "frame": 12,
+        "latency_ms": 87.4,
+        "timing_budget": {
+          "estimated_after_processing_s": 0.189,
+          "assumed_reaction_s": 2.5,
+          "after_reaction_s": -2.311,
+          "timing_status": "insufficient_reaction_window",
+          "metric_stopping_feasibility": "unknown_without_calibration"
+        }
+      }
+    ],
+    "detail_extra_detections_total": 0,
+    "frames_with_extra_detections": 0,
+    "done": {
+      "done": true,
+      "processed": 75,
+      "events_total": 2,
+      "source_ended_early": false,
+      "last_frame": 148,
+      "reported_total_frames": 149
+    }
+  },
+  "pedestrian": {
+    "processed_frames": 31,
+    "processing_fps": 8.98,
+    "first_warning": 1.6,
+    "alerts": [
+      {
+        "key": "1-5",
+        "ids": [
+          1,
+          5
+        ],
+        "labels": [
+          "car",
+          "person"
+        ],
+        "ttc": 0.636,
+        "closest_normalized": 0.807,
+        "confidence": 0.82,
+        "point": [
+          1016.7,
+          360.6
+        ],
+        "radius": [
+          74.3,
+          32.4
+        ],
+        "paths": [
+          [
+            [
+              798.0,
+              505.4
+            ],
+            [
+              979.6,
+              360.1
+            ]
+          ],
+          [
+            [
+              1125.2,
+              366.5
+            ],
+            [
+              1053.8,
+              361.2
+            ]
+          ]
+        ],
+        "memory": false,
+        "history_span": 1.133,
+        "fit_residual": 0.028,
+        "observed_peers": 2,
+        "predicted_conflict_time": 2.236,
+        "reason": "Projected contact footprints converge in the same time window.",
+        "level": "advisory",
+        "episode_id": 1,
+        "first_warning_time": 1.6,
+        "event_id": 1,
+        "time": 1.6,
+        "frame": 48,
+        "latency_ms": 108.7,
+        "timing_budget": {
+          "estimated_after_processing_s": 0.527,
+          "assumed_reaction_s": 2.5,
+          "after_reaction_s": -1.973,
+          "timing_status": "insufficient_reaction_window",
+          "metric_stopping_feasibility": "unknown_without_calibration"
+        }
+      },
+      {
+        "key": "1-5",
+        "ids": [
+          1,
+          5
+        ],
+        "labels": [
+          "car",
+          "person"
+        ],
+        "ttc": 0.544,
+        "closest_normalized": 0.329,
+        "confidence": 0.844,
+        "point": [
+          1013.8,
+          365.4
+        ],
+        "radius": [
+          73.9,
+          31.4
+        ],
+        "paths": [
+          [
+            [
+              832.4,
+              486.0
+            ],
+            [
+              981.9,
+              373.3
+            ]
+          ],
+          [
+            [
+              1108.7,
+              364.2
+            ],
+            [
+              1045.7,
+              357.4
+            ]
+          ]
+        ],
+        "memory": false,
+        "history_span": 1.133,
+        "fit_residual": 0.032,
+        "observed_peers": 2,
+        "predicted_conflict_time": 2.278,
+        "reason": "Projected contact footprints converge in the same time window.",
+        "level": "critical",
+        "episode_id": 1,
+        "first_warning_time": 1.6,
+        "event_id": 2,
+        "time": 1.7333,
+        "frame": 52,
+        "latency_ms": 102.9,
+        "timing_budget": {
+          "estimated_after_processing_s": 0.441,
+          "assumed_reaction_s": 2.5,
+          "after_reaction_s": -2.059,
+          "timing_status": "insufficient_reaction_window",
+          "metric_stopping_feasibility": "unknown_without_calibration"
+        }
+      }
+    ],
+    "detail_extra_detections_total": 0,
+    "frames_with_extra_detections": 0,
+    "done": {
+      "done": true,
+      "processed": 31,
+      "events_total": 2,
+      "source_ended_early": true,
+      "last_frame": 60,
+      "reported_total_frames": 118
+    }
+  },
+  "normal": {
+    "processed_frames": 269,
+    "processing_fps": 5.35,
+    "first_warning": null,
+    "alerts": [],
+    "detail_extra_detections_total": 111,
+    "frames_with_extra_detections": 69,
+    "done": {
+      "done": true,
+      "processed": 269,
+      "events_total": 0,
+      "source_ended_early": false,
+      "last_frame": 537,
+      "reported_total_frames": 538
+    }
+  }
+}
