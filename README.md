@@ -1,11 +1,11 @@
 # Your Guardian
 **See the danger before it happens.**
 
-A local road-conflict intelligence prototype for the IIT Madras Road Safety Hackathon (Theme 2). Your Guardian examines road footage, tracks road users over time, and reports predicted conflicts before projected contact. It is a research prototype, not a deployed safety system.
+A road-conflict intelligence prototype for the IIT Madras Road Safety Hackathon (Theme 2 — Protecting Two-Wheeler Riders and Pedestrians). At bus stops and visually obstructed crossings, pedestrians and two-wheeler riders may be hidden from one another by buses, parked vehicles or roadside structures. Your Guardian aims to combine complementary camera observations and warn at-risk road users before a potential collision. The current Round 1 release analyzes recorded single-camera footage locally; it is a research prototype, not a deployed safety system.
 
 ![Your Guardian's cinematic Tamil Nadu road artwork](static/guardian-journey.webp)
 
-## What works in this version
+## What works in this version (Round 1)
 
 - Real YOLOX-based detection of people, cars, motorcycles, bicycles, buses and trucks.
 - Persistent object tracking, short-term object memory and image-plane trajectory forecasting.
@@ -15,6 +15,17 @@ A local road-conflict intelligence prototype for the IIT Madras Road Safety Hack
 - Cinematic driver-eye opening, simulated braking and brand reveal; moving scenic background, pause/replay, video upload and sample selection.
 
 The animated opening is an illustrative sequence made with generated still artwork, not actual footage of a prevented crash. The actual detection pipeline processes the selected source footage independently.
+
+## Locked final solution — planned for the finals
+
+**Existing camera A + camera B → local Guardian intelligence → ESP32-C3 BLE broadcast → context-aware Android voice alerts.**
+
+- **Observe and combine:** Reuse suitable roadside camera feeds, synchronize their timestamps and calibrate each view to a common road coordinate system. Fuse pedestrian and vehicle tracks to predict overlapping arrival windows at a potential conflict point, even when neither camera sees both road users.
+- **Transmit:** The local AI processor sends the hazard location, affected road approach and expiry time to an ESP32-C3 (USB serial for the demo, or a local link at a pilot site). The transmitter broadcasts compact danger information using Bluetooth Low Energy (BLE), without manual Wi-Fi connection or internet access.
+- **Warn:** Participating Android phones automatically scan for Guardian broadcasts. Each app compares its own GPS position, movement direction and speed with the risk zone and plays an offline voice warning only when the danger is relevant. If location uncertainty makes multiple users plausible candidates, warn those users rather than claim exact personal identification.
+- **Validate:** In a controlled, low-speed two-camera demo, measure audible-warning lead time, conflict detection and false warnings, Bluetooth range, missed/late messages and end-to-end latency. Compare with single-camera prediction; do not stage an actual collision.
+
+**Planned, not implemented in this release:** live multi-camera fusion and road calibration, ESP32-C3 transmission, and the Android receiver. The dashboard's existing voice warnings are local to the computer. Smartphone users need the app, enabled Bluetooth and appropriate permissions; unconnected users cannot receive these mobile alerts. Real-world warning coverage, adequate reaction distance and deployment approvals must be validated before use on public roads.
 
 ## Quick start — Windows (VS Code)
 
