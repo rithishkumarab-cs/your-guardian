@@ -91,13 +91,13 @@ no real-time performance is promised. On Linux use the equivalent
 
 ## Judge walkthrough
 
-1. Open the short illustrated mountain-bend sequence or skip it. The sequence is not real detection, a physical warning, or evidence of prevention; the workspace is ready immediately afterward. Reduced-motion users open the workspace directly.
+1. Open the product directly to the workspace. The static mountain-bend visual is an illustration, not a model result. There is no introductory animation or skip button.
 2. Choose **Road conflict**, **Pedestrian crossing** (staged recorded footage), or **Normal traffic**, or upload a clip.
 3. The portal defaults to **Cooperative replay · two virtual views**. Adjust the left/right or top/bottom split to separate approaches. **Single camera · baseline** remains available. The split is not a second physical camera.
-4. Click **Start analysis**. The detector produces persistent IDs, projected paths and the conflict marker. Amber watch means evidence is still being gathered; advisory and critical are emitted warning stages.
+4. Click **Start analysis**. Tracking boxes, movement paths and local voice warning playback are always enabled across all scenarios (audio depends on browser/device availability). The detector produces persistent IDs, projected paths and the conflict marker. Amber watch means evidence is still being gathered; advisory and critical are emitted warning stages.
 5. Watch **Roadside warnings**: active virtual commands are selected by approach and audience, not merely by camera provenance. Missing evidence, expiry, pause and end do not authorize crossing.
-6. Read **Analysis results** when decoding ends. Counts are computed from this run: sampled frames, unique warning episodes, warning events and activated display slots. The first warning time is source time; the projected margin and response estimate are not actual collision lead.
-7. Select **Review first warning** or a timeline event. The exact recorded frame, historical display messages and forecast are shown. Optionally mark first visible contact in original footage *after* analysis, or mark no observed contact. Return to **Results** and open **View findings**. The white report presents measured run totals, first-warning timing, cooperative comparison, actual recorded event frames, virtual display commands and processing results. Open during a run to pause and inspect a fixed snapshot. **Download JSON** in the report retains the machine-readable evidence and model/backend metadata.
+6. Read **Analysis results** when decoding ends. Counts are computed from this run: sampled frames, unique warning episodes, warning events and activated display slots. The first warning time is source time; the displayed time to conflict is a projected video-based estimate, not actual collision lead. Partial footage is labeled as such. Detailed replay timing, including exhausted or negative response budgets, remains in the downloaded JSON.
+7. Select **Review first warning** or a timeline event. The exact recorded frame, historical display messages and forecast are shown. Manual contact/outcome annotations are no longer collected by the dashboard. Return to **Results** and open **View findings**. The white report presents measured run totals, first-warning timing, cooperative comparison, actual recorded event frames, virtual display commands and processing results. Open during a run to pause and inspect a fixed snapshot. **Download JSON** in the report retains the machine-readable evidence and model/backend metadata.
 8. Run the normal clip as a control. Zero warnings on one clip is not a safety or general accuracy claim.
 
 ## Current pipeline
@@ -117,7 +117,7 @@ flowchart LR
 - **Forecast:** original geometric prediction plus multi-window motion agreement, with the original engine in shadow. This is image-plane prediction, not calibrated physical TTC or a collision classifier.
 - **Routing:** latest observed location, converging heading and configured audience; no personal identity. Independent approach mapping can be changed in Advanced settings.
 - **Performance:** FP32 model and thresholds unchanged, reusable buffers and early rejection of low-score candidates, same sample and tile schedule, one loaded model session reused where valid. Preview paint can trail analysis; no inference frames or warning records are skipped.
-- **Evidence:** run summary from backend counts, measured compute stages and source timestamps; browser exports JSON with event tracks, predicted point, commands, routing transitions, limitations, manual outcome annotations and explicit complete/partial status.
+- **Evidence:** run summary from backend counts, measured compute stages and source timestamps; browser exports JSON with event tracks, predicted point, commands, routing transitions, limitations, calculated timing budgets, and explicit complete/partial status. Legacy manual-outcome fields remain null/empty for schema compatibility.
 
 ### Latest verified Round 1 results
 
@@ -211,7 +211,7 @@ ONNX Runtime DirectML (optional). Reference videos: ACCIDENT benchmark
 Supervision (normal traffic), documented with source URLs and hashes in
 `samples/manifest.json`. Third-party redistribution permissions have not
 been confirmed; use authorized footage/downloads and credit sources.
-The AI-generated mountain-bend storyboard and voice prompts are illustrative assets, not
+The AI-generated mountain-bend illustration and voice prompts are illustrative assets, not
 real crash-prevention evidence.
 
 ## Improvement 05 — submission readiness
@@ -653,4 +653,4 @@ confirmed on Windows.
 
 ### Visual refinement
 
-This update changes only the presentation and documentation. The warning model, detector, cooperative inference, tracking, timing estimates and roadside routing are unchanged. The animated bend sequence consists of AI-generated illustrative stills, not a recorded or simulated road trial. The opening warning and safe pass are a concept illustration and the workspace uses actual decoded footage. The hardware and model names remain documented in this README and JSON evidence rather than occupying the live sidebar.
+The product opens directly into the light workspace without an introductory animation. The mountain-bend illustration is static and is not an inference result. Object boxes, movement trails and local voice alerts are always enabled; review is limited to actual recorded warning frames. The findings panel shows source-video warning times, forecast estimates, cooperative counts, virtual display commands and processing metrics. Manual outcome annotation controls were removed. Full response-window estimates (including negative margins), replay backlog, model metadata and limitations are preserved in the JSON report. Short/incomplete recordings remain marked as partial footage. No prediction, detector, routing or hardware behavior was changed. These interface changes do not establish actual crash prevention, measured delivery, or stopping feasibility.

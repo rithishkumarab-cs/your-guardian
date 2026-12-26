@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const els={home:$("home"),analysis:$("analysis"),preview:$("preview"),canvas:$("canvas"),start:$("startBtn"),file:$("fileInput"),stage:$("stage"),message:$("stageMessage")};
 let input=null, blobURL=null, info=null, meta=null, session=null, running=false, busy=false, ended=false,
-    generation=0, timer=null, displayed=null, latest=null, review=null, events=[], audio=null, toastTimer, sourceEndedEarly=false, outcomes=new Map(), contactMode=false, voiceBuffer={}, voiceLoad={}, voicePlaying=null, voiceState="";
+    generation=0, timer=null, displayed=null, latest=null, review=null, events=[], audio=null, toastTimer, sourceEndedEarly=false, voiceBuffer={}, voiceLoad={}, voicePlaying=null, voiceState="";
 const ctx=els.canvas.getContext("2d");
 let routeWatchdog=null,routingLog=[],routingUnrouted=[],lastRouting=null,finalSummary=null;
 // The analysis/request loop never queues more than one request. The
@@ -23,7 +23,7 @@ async function flushPreview(){
     try{
         while(previewPending){
             const {result,token,revision}=previewPending;previewPending=null;
-            const current=()=>token===generation&&revision===previewRevision&&!review&&!contactMode;
+            const current=()=>token===generation&&revision===previewRevision&&!review;
             if(!current())continue;
             try{
                 const decoded=await Promise.allSettled([decodePreview(result.image),...(result.cooperative?["A","B"].map(k=>decodePreview(result.cooperative.views[k].image)):[])]);
@@ -42,31 +42,9 @@ async function flushPreview(){
 }
 const fmt=(seconds,ms=false)=>{if(!Number.isFinite(seconds))return "--:--";const mins=Math.floor(seconds/60),s=(seconds%60);return String(mins).padStart(2,"0")+":"+(ms?s.toFixed(3).padStart(6,"0"):String(Math.floor(s)).padStart(2,"0"));};
 const cap=s=>String(s||"").replace(/^./,c=>c.toUpperCase());
-// A short, explicitly illustrative sequence, independent of the detector.
-const introTimers=[];
-let previousFocus=null;
-function hideIntro(){
-    for(const t of introTimers)clearTimeout(t);
-    $("intro").hidden=true;$("intro").classList.remove("playing");
-    document.body.classList.remove("intro-active");
-    document.querySelector("header").inert=false;document.querySelector("main").inert=false;
-    if(previousFocus&&previousFocus!==document.body)previousFocus.focus();else $("browse").focus({preventScroll:true});
-}
-function beginIntro(){
-    if(input||els.home.hidden||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
-    try{if(sessionStorage.getItem("guardian-bend-seen"))return;sessionStorage.setItem("guardian-bend-seen","1");}catch{}
-    previousFocus=document.activeElement;
-    document.querySelector("header").inert=true;document.querySelector("main").inert=true;
-    $("intro").hidden=false;document.body.classList.add("intro-active");$("intro").classList.add("playing");$("skipIntro").focus({preventScroll:true});
-    introTimers.push(setTimeout(hideIntro,5400));
-}
-$("skipIntro").onclick=hideIntro;
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("intro").hidden)hideIntro();if(e.key==="Tab"&&!$("intro").hidden){e.preventDefault();$("skipIntro").focus();}});
-const introPhoto=new Image();introPhoto.src="/static/guardian-drive.webp";
-introPhoto.decode().then(beginIntro).catch(()=>{});
 function showToast(msg){ $("toast").textContent=msg;$("toast").hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").hidden=true,4000); }
 async function api(path,options={}){ const r=await fetch(path,options);let data;try{data=await r.json()}catch{throw Error("Server returned an unreadable response.")}if(!r.ok)throw Error(data.error||"Request failed.");return data; }
-async function loadInfo(){try{info=await api("/api/info");$("modelHome").textContent=info.ready?"Ready for analysis":"Detector setup required · run setup_assets.py --model";let missing=false;for(const s of info.samples){$(s.id+"Status").textContent=s.available?(s.id==="pedestrian"?"Staged fixed-camera footage":"Ready to analyze"):"Download required";if(!s.available)missing=true;}$("sampleHelp").hidden=!missing;els.start.disabled=!info.ready;}catch(e){$("modelHome").textContent="Local server unavailable";}}
+async function loadInfo(){try{info=await api("/api/info");if(!info.ready)showError("Detector setup required · run setup_assets.py --model",true);let missing=false;for(const s of info.samples){$(s.id+"Status").textContent=s.available?(s.id==="pedestrian"?"Staged fixed-camera footage":"Ready to analyze"):"Download required";if(!s.available)missing=true;}$("sampleHelp").hidden=!missing;els.start.disabled=!info.ready;}catch(e){showError("Local server unavailable. Restart Your Guardian.",true);}}
 function setPage(name){const home=name==="home";els.home.hidden=!home;els.analysis.hidden=home;$("navHome").classList.toggle("active",home);$("navAnalysis").classList.toggle("active",!home);window.scrollTo({top:0,behavior:"instant"});}
 function pause(){if(ended)renderTerminalRoadside();else clearCoopOutputs("Paused — no live output");running=false;stopVoice();clearTimeout(timer);if(session&&!ended){setBadge("Paused");$("togglePause").dataset.icon="play";$("togglePause").title="Resume analysis";$("togglePause").setAttribute("aria-label","Resume analysis");}}
 function goHome(){pause();setPage("home");}
@@ -84,7 +62,7 @@ function resetCoop(){
         $("view"+key+"Stats").textContent="Awaiting frames";
     }
     for(const key of ["A","B","Fused"]){$("first"+key).textContent="—";$("count"+key).textContent="0 warnings";}
-    $("crossEvidence").textContent="First warnings by view · video time.";
+    $("crossEvidence").textContent="";
     clearCoopOutputs("No routed warning");
 }
 function clearCoopOutputs(message){
@@ -123,11 +101,11 @@ $("splitPosition").oninput=configureMode;$("splitAxis").onchange=configureMode;
 $("routeSplit").oninput=configureMode;$("routeAxis").onchange=configureMode;$("deviceMapping").addEventListener("toggle",previewPartition);
 els.preview.addEventListener("loadedmetadata",previewPartition);window.addEventListener("resize",previewPartition);
 configureMode();
-function resetMetrics(){resetCoop();resetMetricLabels();$("runSummaryPanel").hidden=true;lockConfig(false);$("sourceHeading").textContent="Source footage";$("previewPartition").hidden=true;for(const id of ["tracksMetric","fpsMetric","latencyMetric"])$(id).textContent="—";$("alertsMetric").textContent="0";$("logCount").textContent="0";$("frameLabel").textContent="Awaiting analysis";$("sourceMeta").textContent="Fixed-camera replay";$("progressFill").style.width="0%";$("timeLabel").textContent="00:00";$("duration").textContent="--:--";$("eventList").replaceChildren();$("logEmpty").hidden=false;$("logEmpty").querySelector("p").textContent="Warnings appear when projected paths conflict.";$("exportBtn").disabled=true;$("capacityNote").textContent="";$("outcomePanel").hidden=true;renderRisk(null,false);}
-function closeOld(){closeFindings();invalidatePreview();running=false;clearTimeout(timer);generation++;if(session){fetch("/api/session/"+session,{method:"DELETE"}).catch(()=>{});}session=null;meta=null;busy=false;ended=false;sourceEndedEarly=false;latest=null;displayed=null;review=null;events=[];routingLog=[];routingUnrouted=[];lastRouting=null;finalSummary=null;outcomes=new Map();contactMode=false;voiceState="";stopVoice();resetMetrics();}
+function resetMetrics(){resetCoop();resetMetricLabels();$("runSummaryPanel").hidden=true;lockConfig(false);$("sourceHeading").textContent="Source footage";$("previewPartition").hidden=true;for(const id of ["tracksMetric","fpsMetric","latencyMetric"])$(id).textContent="—";$("alertsMetric").textContent="0";$("logCount").textContent="0";$("frameLabel").textContent="Awaiting analysis";$("sourceMeta").textContent="Recorded footage · virtual warnings";$("progressFill").style.width="0%";$("timeLabel").textContent="00:00";$("duration").textContent="--:--";$("eventList").replaceChildren();$("logEmpty").hidden=false;$("logEmpty").querySelector("p").textContent="No warnings recorded";$("exportBtn").disabled=true;renderRisk(null,false);}
+function closeOld(){closeFindings();invalidatePreview();running=false;clearTimeout(timer);generation++;if(session){fetch("/api/session/"+session,{method:"DELETE"}).catch(()=>{});}session=null;meta=null;busy=false;ended=false;sourceEndedEarly=false;latest=null;displayed=null;review=null;events=[];routingLog=[];routingUnrouted=[];lastRouting=null;finalSummary=null;voiceState="";stopVoice();resetMetrics();}
 function prepareInput(source){closeOld();clearErrors();input=source;els.preview.pause();if(blobURL){URL.revokeObjectURL(blobURL);blobURL=null;}if(source.file){blobURL=URL.createObjectURL(source.file);els.preview.src=blobURL;}else els.preview.src="/samples/"+source.sample;
     els.preview.hidden=false;els.canvas.hidden=true;els.preview.load();$("videoTime").hidden=true;$("reviewBadge").hidden=true;$("playerControls").hidden=true;$("navAnalysis").disabled=false;$("videoTitle").textContent=source.name;
-    $("videoSubtitle").textContent="Choose a mode and start analysis.";$("startBtn").disabled=info&&!info.ready;$("startBtn").textContent="Start analysis →";setBadge("Ready");setLoading(false);setPage("analysis");previewPartition();
+    $("videoSubtitle").textContent="Choose a mode and start analysis.";$("startBtn").disabled=info&&!info.ready;$("startBtn").textContent="Start analysis →";setBadge("Ready");setLoading(false);setPage("analysis");if(info&&!info.ready)showError("Detector setup required · run setup_assets.py --model");previewPartition();
 }
 function selectFile(file){if(file.size>500*1024*1024){showError("Choose a video under 500 MB.",true);return;}if(!file.size){showError("This video is empty.",true);return;}prepareInput({file,name:file.name});}
 for(const b of document.querySelectorAll("[data-sample]"))b.onclick=()=>{let id=b.dataset.sample,s=info?.samples.find(x=>x.id===id);if(!s?.available){showToast("Sample not installed. Run python setup_assets.py --samples or upload video.");return;}prepareInput({sample:id,name:s.name});};
@@ -141,7 +119,6 @@ function chime(){if(!audio||audio.state!=="running")return;try{const n=audio.cre
 function stopVoice(){if(voicePlaying){try{voicePlaying.stop()}catch{}voicePlaying=null;}}
 function speakWarning(record){
     const e=record.event;
-    if(!$("soundToggle").checked){e.voice_status="muted";return;}
     if(voicePlaying){e.voice_status="voice_already_playing";voiceState="Local voice already playing; visual escalation recorded.";return;}
     const key=(e.level==="critical"?"critical":"advisory")+"-"+(e.labels.includes("person")?"pedestrian":"vehicle");
     e.voice_message=(e.level==="critical"?"Danger. ":"Caution. ")+(e.labels.includes("person")?"Pedestrian ahead.":"Vehicle conflict ahead.");
@@ -150,13 +127,12 @@ function speakWarning(record){
     }
     chime();e.voice_status="voice_unavailable_fallback";voiceState="Local voice unavailable; check audio output.";
 }
-$("soundToggle").addEventListener("change",()=>{if(!$("soundToggle").checked)stopVoice();});
-els.start.onclick=async()=>{if(!input||busy)return;closeOld();let token=generation;busy=true;lockConfig(true);clearErrors();setLoading(true,"Initializing detector…");setBadge("Initializing");els.start.disabled=true;els.preview.pause();await initAudio();if(token!==generation)return;
+els.start.onclick=async()=>{if(!input||busy)return;closeOld();let token=generation;busy=true;$("deviceMapping").open=false;lockConfig(true);clearErrors();setLoading(true,"Initializing detector…");setBadge("Initializing");els.start.disabled=true;els.preview.pause();await initAudio();if(token!==generation)return;
     try{const query=new URLSearchParams({mode:$("analysisMode").value,axis:$("splitAxis").value,split:String(Number($("splitPosition").value)/100),...routeQuery()});
       const newMeta=await api((input.file?"/api/upload":"/api/sample/"+input.sample)+"?"+query,input.file?{method:"POST",headers:{"Content-Type":"application/octet-stream","X-Video-Name":encodeURIComponent(input.file.name)},body:input.file}:{method:"POST"});
       if(token!==generation){fetch("/api/session/"+newMeta.session,{method:"DELETE"}).catch(()=>{});return;}
-      meta=newMeta;session=meta.session;$("coopPanel").hidden=meta.mode!=="cooperative";$("roadsidePanel").hidden=false;$("previewPartition").hidden=true;$("sourceHeading").textContent=meta.mode==="cooperative"?"Fused scene · visualization":"Source footage";els.preview.hidden=true;els.canvas.hidden=false;$("playerControls").hidden=false;$("videoTime").hidden=false;$("duration").textContent=fmt(meta.duration);$("videoSubtitle").textContent=meta.source_fps+" source FPS · "+meta.analysis_fps+" sampled frames/s";
-      $("sourceMeta").textContent="Sampled sequentially · "+meta.analysis_fps+" Hz";$("togglePause").dataset.icon="pause";$("togglePause").title="Pause analysis";$("togglePause").setAttribute("aria-label","Pause analysis");
+      meta=newMeta;session=meta.session;$("coopPanel").hidden=meta.mode!=="cooperative";$("roadsidePanel").hidden=false;$("previewPartition").hidden=true;$("sourceHeading").textContent=meta.mode==="cooperative"?"Fused scene (replay)":"Source footage";els.preview.hidden=true;els.canvas.hidden=false;$("playerControls").hidden=false;$("videoTime").hidden=false;$("duration").textContent=fmt(meta.duration);$("videoSubtitle").textContent=meta.source_fps+" source FPS · "+meta.analysis_fps+" sampled frames/s";
+      $("sourceMeta").textContent="Recorded footage · virtual warnings";$("togglePause").dataset.icon="pause";$("togglePause").title="Pause analysis";$("togglePause").setAttribute("aria-label","Pause analysis");
       running=true;busy=false;ended=false;els.start.textContent="Analyzing…";setBadge("Analyzing","running");setLoading(false);pump(token);
     }catch(e){if(token===generation){running=false;busy=false;setLoading(false);setBadge("Error");lockConfig(false);clearCoopOutputs("Unavailable");els.start.disabled=false;els.start.textContent="Try again →";showError(e.message);}}
 };
@@ -202,7 +178,7 @@ function renderCoop(result,recorded){
         const v=coop.views[key];$("first"+suffix).textContent=Number.isFinite(v.first_warning)?fmt(v.first_warning,true):"None yet";
         $("count"+suffix).textContent=v.events_total+" warning event"+(v.events_total===1?"":"s");
     }
-    $("crossEvidence").textContent=coop.cross_view_events+" cross-view warning"+(coop.cross_view_events===1?"":"s")+" · "+coop.cross_view_episodes+" episode"+(coop.cross_view_episodes===1?"":"s")+" · First: "+(Number.isFinite(coop.first_cross_view_warning)?fmt(coop.first_cross_view_warning,true):"—")+". First alerts by view, not matched-pair lead.";
+    $("crossEvidence").textContent=coop.cross_view_events+" cross-view warning"+(coop.cross_view_events===1?"":"s")+" · "+coop.cross_view_episodes+" episode"+(coop.cross_view_episodes===1?"":"s");
 }
 function recordRouting(result){
     const side=result.roadside;if(!side)return;
@@ -244,15 +220,13 @@ function renderTelemetry(result,recorded){
     $("latencyMetric").textContent=Math.round(result.latency_ms)+" ms";
     $("alertsMetric").textContent=String(result.events_total);
     $("frameLabel").textContent=recorded?"Recorded frame F"+result.frame:result.processed+" frames analyzed";
-    $("sourceMeta").textContent="Fixed-camera replay · image-plane estimates";
-    const note=$("capacityNote");note.classList.toggle("behind",!result.realtime_capacity);
-    note.textContent=result.realtime_capacity?"Keeping pace with sampled footage.":"Replay delay: "+result.compute_backlog_s.toFixed(2)+" s behind source.";
+    $("sourceMeta").textContent="Recorded footage · virtual warnings";
 }
 function addEvent(record){const e=record.event;$("logEmpty").hidden=true;$("exportBtn").disabled=false;let b=document.createElement("button");b.type="button";b.className="event "+e.level;const dot=document.createElement("span");dot.className="event-mark";const desc=document.createElement("span");desc.className="event-info";let name=document.createElement("strong");name.textContent=(e.level==="critical"?"Critical":"Early advisory")+" "+String(e.episode_id).padStart(2,"0");let pair=document.createElement("small");pair.textContent=e.labels.map((l,i)=>cap(l)+" #"+e.ids[i]).join(" / ")+(e.cross_view?" · A + B":"");desc.append(name,pair);const time=document.createElement("span");time.className="event-time";time.textContent=fmt(e.time,true);b.append(dot,desc,time);b.onclick=()=>reviewEvent(record,b);record.button=b;$("eventList").append(b);}
-function reviewEvent(record,button){invalidatePreview();pause();if(contactMode)closeContactMode();review=record;displayed=record.frame;for(const b of document.querySelectorAll(".event"))b.classList.toggle("selected",b===button);$("reviewBadge").hidden=false;setBadge("Review");$("togglePause").dataset.icon="play";$("togglePause").title=ended?"Return to results":"Return to analysis";draw(displayed,generation);renderRisk(displayed,false,record.event);renderTelemetry(displayed,true);}
+function reviewEvent(record,button){invalidatePreview();pause();review=record;displayed=record.frame;for(const b of document.querySelectorAll(".event"))b.classList.toggle("selected",b===button);$("reviewBadge").hidden=false;setBadge("Review");$("togglePause").dataset.icon="play";$("togglePause").title=ended?"Return to results":"Return to analysis";draw(displayed,generation);renderRisk(displayed,false,record.event);renderTelemetry(displayed,true);}
 function returnFromReview(){
     if(!review)return;
-    invalidatePreview();if(contactMode)closeContactMode();review=null;$("reviewBadge").hidden=true;
+    invalidatePreview();review=null;$("reviewBadge").hidden=true;
     for(const b of document.querySelectorAll(".event"))b.classList.remove("selected");
     if(latest){displayed=latest;if(meta.pipeline==="legacy")draw(latest,generation);else queuePreview(latest,generation);renderTelemetry(latest,false);}
     if(ended&&finalSummary){renderCompletion(finalSummary);setBadge(summaryBadge(finalSummary));$("togglePause").dataset.icon="replay";$("togglePause").title="Replay analysis";}
@@ -266,7 +240,7 @@ $("togglePause").onclick=()=>{
     if(running){pause();return;}
     if(session){initAudio();running=true;setBadge("Analyzing","running");$("togglePause").dataset.icon="pause";$("togglePause").title="Pause analysis";$("togglePause").setAttribute("aria-label","Pause analysis");if(!busy)pump(generation);}
 };
-function summaryBadge(s){return s.status==="completed"?"Complete":s.status==="source_ended_early"?"Short source":s.status==="no_frames"?"No frames":"Stopped";}
+function summaryBadge(s){return s.status==="completed"?"Complete":s.status==="source_ended_early"?"Partial footage":s.status==="no_frames"?"No frames":"Stopped";}
 function renderTerminalRoadside(){
     const stopped=finalSummary?.status==="error";
     clearCoopOutputs(stopped?"Unavailable — analysis stopped":"Unavailable — replay ended");
@@ -286,23 +260,14 @@ function renderCompletion(s){
     $("riskHeading").textContent="Analysis results";
     $("riskCard").classList.remove("watch","alert");$("riskDetails").hidden=true;
     $("runSummaryPanel").hidden=false;$("statusEmblem").textContent=s.status==="completed"?"✓":"◎";
-    $("riskTitle").textContent=s.status==="completed"?"Analysis complete":s.status==="source_ended_early"?"Available frames analyzed":s.status==="no_frames"?"No decodable frames":"Partial analysis";
-    $("riskDetail").textContent=s.status==="source_ended_early"?"Decoder ended before the reported frame count.":s.status==="no_frames"?"No usable observations; no conclusion.":s.status==="error"?"Processing stopped before completion.":s.warning_events?"Review the warning evidence.":"No warnings in this run — not a safety guarantee.";
+    $("riskTitle").textContent=s.status==="completed"?"Analysis complete":s.status==="source_ended_early"?"Partial footage analyzed":s.status==="no_frames"?"No decodable frames":"Partial analysis";
+    $("riskDetail").textContent="";$("riskDetail").hidden=true;
     $("summaryFrames").textContent=String(s.frames_analyzed);$("summaryEpisodes").textContent=String(s.conflict_episodes);
     $("summaryWarnings").textContent=String(s.warning_events);$("summaryDisplays").textContent=s.displays_activated.length+" / 2";
-    const first=s.first_warning,b=first?.timing_budget;
+    const first=s.first_warning;
     $("summaryWarningDetails").hidden=!first;
     $("summaryFirst").textContent=first?fmt(first.time,true):"—";
     $("summaryMargin").textContent=first?first.ttc.toFixed(2)+" s":"—";
-    $("summaryResponse").textContent=Number.isFinite(b?.estimated_available_s)?b.estimated_available_s.toFixed(2)+" s":"—";
-    const n=s.cross_view_events,ep=s.cross_view_episodes;
-    $("summaryCooperation").textContent=s.mode==="cooperative"?n+" cross-view warning"+(n===1?"":"s")+" · "+ep+" episode"+(ep===1?"":"s"):"Single-camera baseline";
-    const reviewed=outcomes.size,observed=first?outcomes.get(first.episode_id):null;
-    const timing=first?(b?.estimated_available_s<=0?"Projection shorter than replay delay. ":b?.after_reaction_s<0?"Below assumed reaction time. ":"Stopping feasibility unknown. "):"";
-    const reviewText=observed?.kind==="contact"?"Observed lead (manual): "+(observed.time-first.time).toFixed(3)+" s.":observed?.kind==="no_contact"?"Reviewer marked no contact.":reviewed?reviewed+" of "+s.conflict_episodes+" episodes reviewed.":"Observed contact not yet verified.";
-    $("summaryOutcome").textContent=timing+(s.warning_events?reviewText:"");
-    $("summaryOutcome").classList.toggle("late",!!first&&b?.after_reaction_s<0);
-    $("summaryLimit").textContent=(first?"Response assumes "+(b?.assumed_delivery_ms??150)+" ms delivery; stopping not verified. ":"")+"No physical warning delivery or prevention measured.";
     $("summaryActions").hidden=!events.length;
     if(!events.length)$("logEmpty").querySelector("p").textContent=s.frames_analyzed?"No warnings recorded in this run.":"No usable frames analyzed.";
     $("tracksMetricLabel").textContent="Detection observations";$("tracksMetric").textContent=String(s.detections_total);
@@ -311,60 +276,27 @@ function renderCompletion(s){
     $("alertsMetricLabel").textContent="Warnings";$("alertsMetric").textContent=String(s.warning_events);
     $("frameLabel").textContent=s.frames_analyzed+" frames analyzed";
     
-    if(!s.frames_analyzed)$("capacityNote").textContent="";
     renderTerminalRoadside();
 }
 function renderRisk(result,isRunning,event=null){
     const card=$("riskCard"),c=event||(result?.alerts[0]||result?.candidates[0]||null);card.classList.remove("watch","alert");
     $("riskHeading").textContent=event?"Warning evidence":"Conflict forecast";$("runSummaryPanel").hidden=true;$("riskDetails").hidden=!c;
-    $("returnSummaryActions").hidden=!event;$("returnSummary").textContent=ended?"← Results":"← Analysis";
-    $("outcomePanel").hidden=!(event&&ended);
-    if(!result){$("riskTitle").textContent="Awaiting video";$("riskDetail").textContent="Start analysis to evaluate movement.";$("statusEmblem").textContent="◎";return;}
-    if(!c){$("riskTitle").textContent=result.tracks.filter(t=>t.hits>=3).length<2?"Gathering movement history":"No current conflict forecast";$("riskDetail").textContent="Current observations only — not a safety clearance.";$("statusEmblem").textContent="◎";return;}
+    $("returnSummaryActions").hidden=!event;$("returnSummary").textContent=ended?"← Back to results":"← Back to analysis";
+    $("riskDetail").hidden=true;
+    if(!result){$("riskTitle").textContent="Awaiting video";$("riskDetail").textContent="";$("statusEmblem").textContent="◎";return;}
+    if(!c){$("riskTitle").textContent=result.tracks.filter(t=>t.hits>=3).length<2?"Gathering movement history":"No current conflict forecast";$("riskDetail").textContent="";$("statusEmblem").textContent="◎";return;}
     const critical=c.level==="critical",advisory=c.level==="advisory";
     card.classList.add(critical?"alert":"watch");$("statusEmblem").textContent=critical?"!":"◎";
     $("riskTitle").textContent=critical?(event?"Recorded critical warning":"Critical conflict ahead"):advisory?(event?"Recorded early advisory":"Early advisory"):"Evaluating potential conflict";
-    $("riskDetail").textContent=c.memory?"Remembered track · no new warning.":critical?"Repeated forecasts agree.":advisory?"Projected paths overlap.":"Gathering evidence.";
+    $("riskDetail").hidden=false;$("riskDetail").textContent=c.memory?"Remembered track · no new warning.":critical?"Repeated forecasts agree.":advisory?"Projected paths overlap.":"Gathering evidence.";
     $("riskPair").textContent=c.labels.map((l,i)=>cap(l)+" #"+c.ids[i]).join("  ×  ");$("ttc").textContent=c.ttc.toFixed(2)+" s";
     $("firstWarning").textContent=Number.isFinite(c.first_warning_time)?fmt(c.first_warning_time,true):"Not issued";
     
-    const b=c.timing_budget||{estimated_after_processing_s:c.ttc-result.latency_ms/1000,estimated_available_s:c.ttc-result.latency_ms/1000,assumed_reaction_s:2.5,assumed_delivery_ms:0,after_reaction_s:c.ttc-result.latency_ms/1000-2.5};
-    const available=b.estimated_available_s??b.estimated_after_processing_s;
-    $("responseTime").textContent=available.toFixed(2)+" s";
-    $("budgetNote").classList.toggle("late",b.after_reaction_s<0);
-    $("budgetNote").textContent=available<=0?"Too late at replay speed.":b.after_reaction_s<0?"Below assumed reaction time.":"Reaction budget only; stopping unverified.";
-    $("budgetNote").title="Includes processing/backlog and "+b.assumed_delivery_ms+" ms assumed delivery. Not an actual stopping-distance measurement.";
-    if(event&&ended)renderOutcome(event);
 }
-function firstEpisodeEvent(e){return events.filter(r=>r.event.episode_id===e.episode_id).sort((a,b)=>a.event.time-b.event.time)[0]?.event||e;}
-function observedReviews(){return Array.from(outcomes,([episode_id,outcome])=>{
-    const first=events.find(r=>r.event.episode_id===episode_id)?.event;
-    return {episode_id,outcome,first_warning_source_s:first?.time??null,
-        source_lead_s:outcome.kind==="contact"&&first?Number((outcome.time-first.time).toFixed(3)):null};
-});}
-function renderOutcome(e){
-    const first=firstEpisodeEvent(e);const evidence=outcomes.get(e.episode_id);const out=$("outcomeSummary");
-    if(evidence?.kind==="contact"){const lead=evidence.time-first.time;const net=lead-first.latency_ms/1000;out.textContent="Manually marked contact "+fmt(evidence.time,true)+" · First warning "+fmt(first.time,true)+" · Source lead "+lead.toFixed(3)+" s · After first-frame compute "+net.toFixed(3)+" s. "+(lead<=0?"Warning was not before contact.":net<=0?"No remaining compute-adjusted lead.":"Delivery and reaction not included.");}
-    else if(evidence?.kind==="no_contact")out.textContent="No contact observed by reviewer. Prevention not established.";
-    else out.textContent="Mark first visible contact, if any, in the original footage.";
-    $("outcomeActions").hidden=contactMode;$("contactControls").hidden=!contactMode;
-}
-function closeContactMode(){contactMode=false;els.preview.pause();els.preview.hidden=true;els.canvas.hidden=false;$("videoTime").hidden=false;$("reviewBadge").hidden=false;$("playerControls").hidden=false;$("contactControls").hidden=true;$("outcomeActions").hidden=false;setBadge("Review");}
-$("markContact").onclick=()=>{
-    if(!ended||!review)return;contactMode=true;els.preview.hidden=false;els.canvas.hidden=true;$("videoTime").hidden=true;$("playerControls").hidden=true;$("reviewBadge").hidden=true;els.preview.pause();
-    try{els.preview.currentTime=Math.min(review.event.predicted_conflict_time||review.event.time,Number.isFinite(els.preview.duration)?els.preview.duration:review.event.time+review.event.ttc);}catch{}
-    $("contactTime").textContent=fmt(els.preview.currentTime,true);setBadge("Source review");renderOutcome(review.event);
-};
-for(const event of ["timeupdate","seeked"])els.preview.addEventListener(event,()=>{if(contactMode)$("contactTime").textContent=fmt(els.preview.currentTime,true);});
-function sourceStep(sign){if(!contactMode)return;els.preview.pause();els.preview.currentTime=Math.max(0,Math.min(els.preview.duration||Infinity,els.preview.currentTime+sign/(meta?.source_fps||25)));}
-$("prevSourceFrame").onclick=()=>sourceStep(-1);$("nextSourceFrame").onclick=()=>sourceStep(1);
-$("cancelContact").onclick=()=>{if(contactMode){closeContactMode();if(review){draw(review.frame,generation);renderRisk(review.frame,false,review.event);}}};
-$("saveContact").onclick=()=>{if(!contactMode||!review||!ended)return;const t=els.preview.currentTime;if(!Number.isFinite(t))return;outcomes.set(review.event.episode_id,{kind:"contact",time:Math.round(t*1000)/1000,method:"manual original-footage review after analysis"});closeContactMode();draw(review.frame,generation);renderRisk(review.frame,false,review.event);};
-$("markNoContact").onclick=()=>{if(!ended||!review)return;outcomes.set(review.event.episode_id,{kind:"no_contact",method:"manual reviewer observation; no claim of prevention"});renderOutcome(review.event);};
 async function draw(result,token,decoded=null,current=null){if(!result)return;let img=decoded;if(!img){try{img=await decodePreview(result.image)}catch{return;}}if(current?!current():token!==generation||displayed!==result)return;
     els.canvas.width=img.naturalWidth;els.canvas.height=img.naturalHeight;ctx.drawImage(img,0,0);const sx=img.naturalWidth/result.width,sy=img.naturalHeight/result.height;
     ctx.save();ctx.scale(sx,sy);let thickness=Math.max(1.6,result.width/550),font=Math.max(12,result.width/84),active=new Set(result.alerts.filter(a=>a.level==="critical").flatMap(a=>a.ids)),watch=new Set(result.candidates.flatMap(a=>a.ids));ctx.lineWidth=thickness;ctx.lineCap="round";ctx.lineJoin="round";
-    if($("trailsToggle").checked){for(const tr of result.tracks){if(tr.trail.length<2)continue;ctx.strokeStyle=active.has(tr.id)?"#ff6975":watch.has(tr.id)?"#f4bc63":"#66e7cb";ctx.globalAlpha=.52;ctx.beginPath();tr.trail.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}ctx.globalAlpha=1;
+    { // Always draw movement history and forecast paths.for(const tr of result.tracks){if(tr.trail.length<2)continue;ctx.strokeStyle=active.has(tr.id)?"#ff6975":watch.has(tr.id)?"#f4bc63":"#66e7cb";ctx.globalAlpha=.52;ctx.beginPath();tr.trail.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}ctx.globalAlpha=1;
       for(const c of result.candidates){const color=c.level==="critical"?"#ff6975":"#f4bc63";ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=thickness*1.5;ctx.setLineDash([thickness*4,thickness*3]);for(const path of c.paths){ctx.beginPath();ctx.moveTo(...path[0]);ctx.lineTo(...path[1]);ctx.stroke();}ctx.setLineDash([]);ctx.beginPath();ctx.ellipse(c.point[0],c.point[1],Math.max(8,c.radius[0]),Math.max(6,c.radius[1]),0,0,Math.PI*2);ctx.globalAlpha=.23;ctx.fill();ctx.globalAlpha=1;ctx.stroke();ctx.beginPath();ctx.arc(c.point[0],c.point[1],thickness*2,0,Math.PI*2);ctx.fill();}
       const primary=result.alerts[0]||result.candidates[0];if(primary){
         const text=(primary.level==="critical"?"CRITICAL":primary.level==="advisory"?"EARLY ADVISORY":"FORECAST")+" · "+primary.ttc.toFixed(2)+"s";
@@ -373,7 +305,7 @@ async function draw(result,token,decoded=null,current=null){if(!result)return;le
         ctx.fillStyle=primary.level==="critical"?"#ff6975":"#f4bc63";ctx.fillRect(tx,ty,tw,font*1.3);ctx.fillStyle="#081616";ctx.fillText(text,tx+font*.35,ty+font*.96);
       }
     }
-    if($("boxesToggle").checked){
+    { // Always draw tracked road users.
       ctx.font="600 "+font+"px Segoe UI,Arial,sans-serif";
       const priority=tr=>active.has(tr.id)?0:watch.has(tr.id)?1:tr.visible?2:3;
       const ordered=[...result.tracks].sort((a,b)=>priority(a)-priority(b));
@@ -401,13 +333,12 @@ async function draw(result,token,decoded=null,current=null){if(!result)return;le
     if(result.cooperative){
       const q=result.cooperative;ctx.setLineDash([thickness*4,thickness*3]);ctx.lineWidth=thickness;ctx.strokeStyle="#d0e0e8";ctx.beginPath();
       if(q.axis==="vertical"){ctx.moveTo(q.cut_px,0);ctx.lineTo(q.cut_px,result.height);}else{ctx.moveTo(0,q.cut_px);ctx.lineTo(result.width,q.cut_px);}ctx.stroke();ctx.setLineDash([]);
-      ctx.font="600 "+font+"px Segoe UI,Arial";ctx.fillStyle="#0b1820";const label="FUSED OUTPUT · NOT CNN INPUT";const tw=ctx.measureText(label).width+font;ctx.fillRect(0,0,tw,font*1.5);ctx.fillStyle="#dff9f3";ctx.fillText(label,font*.5,font*1.05);
+      ctx.font="600 "+font+"px Segoe UI,Arial";ctx.fillStyle="#0b1820";const label="FUSED REPLAY";const tw=ctx.measureText(label).width+font;ctx.fillRect(0,0,tw,font*1.5);ctx.fillStyle="#dff9f3";ctx.fillText(label,font*.5,font*1.05);
     }
     ctx.restore();$("videoTime").textContent=fmt(result.time,true)+" · F"+result.frame;$("timeLabel").textContent=fmt(result.time);$("progressFill").style.width=((ended&&finalSummary?.status==="completed"&&!review)?100:meta?.duration?Math.min(100,result.time/meta.duration*100):0)+"%";
 }
-for(const id of ["boxesToggle","trailsToggle"])$(id).addEventListener("change",()=>{if(displayed){if(meta?.pipeline==="legacy"||review)draw(displayed,generation);else queuePreview(displayed,generation)}});
 $("fullScreen").onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else els.stage.requestFullscreen?.().catch(()=>showToast("Full screen unavailable."))};
-function buildEvidence(){const snap=finalSummary||(latest?.run_summary?{...latest.run_summary,status:running?"in_progress":"paused"}:null);if(!snap)return null;const data={product:"Your Guardian",schema_version:2,run_summary:snap,observed_reviews:observedReviews(),analysis_mode:meta?.mode||"single",cooperative_comparison:latest?.cooperative?{axis:latest.cooperative.axis,split:latest.cooperative.split,cross_view_events:latest.cooperative.cross_view_events,cross_view_episodes:latest.cooperative.cross_view_episodes,first_cross_view_warning:latest.cooperative.first_cross_view_warning,views:Object.fromEntries(Object.entries(latest.cooperative.views).map(([k,v])=>[k,{detections:v.detections,visible_tracks:v.visible_tracks,events_total:v.events_total,first_warning:v.first_warning}]))}:null,model:meta?.model,performance_pipeline:meta?.pipeline,performance_summary:{...snap.performance,last_frame_stage_ms:latest?.stage_ms??null,detector_init_ms:meta?.detector_init_ms,detector_reused:meta?.detector_reused},source:meta?.name,source_fps:meta?.source_fps,analysis_fps:meta?.analysis_fps,completed:snap.status==="completed",source_ended_early:sourceEndedEarly,frames_processed:snap.frames_analyzed,warning_count:events.length,episodes:new Set(events.map(r=>r.event.episode_id)).size,prediction_comparison:latest?.prediction_comparison||null,roadside_configuration:meta?.roadside_configuration||null,roadside_transitions:routingLog,roadside_unrouted:routingUnrouted,roadside_summary:lastRouting?{stats:lastRouting.stats,transitions_total:lastRouting.transitions_total,terminal:lastRouting.terminal}:null,method:"Causal YOLOX detection; original image-plane engine in shadow, enhanced multi-window motion agreement with original fallback",limitations:"Cooperative replay, when selected, uses two masks from one recording, not independent camera calibration or physical alert delivery. Not calibrated physical TTC; collision or prevention not established. Alert timestamps are source-video timestamps; decoder or FPS fallback.",alerts:events.map(({event,frame})=>{const observed=outcomes.get(event.episode_id)||null,first=firstEpisodeEvent(event);return {...event,timestamp_method:frame.timestamp_method,roadside:frame.roadside?{outputs:frame.roadside.outputs,unrouted:frame.roadside.unrouted}:null,tracks:frame.tracks.filter(t=>event.ids.includes(t.id)),observed_outcome:observed,source_lead_s:observed?.kind==="contact"?Number((observed.time-first.time).toFixed(3)):null,compute_adjusted_lead_s:observed?.kind==="contact"?Number((observed.time-first.time-first.latency_ms/1000).toFixed(3)):null};})};return data;}
+function buildEvidence(){const snap=finalSummary||(latest?.run_summary?{...latest.run_summary,status:running?"in_progress":"paused"}:null);if(!snap)return null;const data={product:"Your Guardian",schema_version:2,run_summary:snap,observed_reviews:[],analysis_mode:meta?.mode||"single",cooperative_comparison:latest?.cooperative?{axis:latest.cooperative.axis,split:latest.cooperative.split,cross_view_events:latest.cooperative.cross_view_events,cross_view_episodes:latest.cooperative.cross_view_episodes,first_cross_view_warning:latest.cooperative.first_cross_view_warning,views:Object.fromEntries(Object.entries(latest.cooperative.views).map(([k,v])=>[k,{detections:v.detections,visible_tracks:v.visible_tracks,events_total:v.events_total,first_warning:v.first_warning}]))}:null,model:meta?.model,performance_pipeline:meta?.pipeline,performance_summary:{...snap.performance,last_frame_stage_ms:latest?.stage_ms??null,detector_init_ms:meta?.detector_init_ms,detector_reused:meta?.detector_reused,last_frame_backlog_s:latest?.compute_backlog_s??null,last_frame_realtime_capacity:latest?.realtime_capacity??null},source:meta?.name,source_fps:meta?.source_fps,analysis_fps:meta?.analysis_fps,completed:snap.status==="completed",source_ended_early:sourceEndedEarly,frames_processed:snap.frames_analyzed,warning_count:events.length,episodes:new Set(events.map(r=>r.event.episode_id)).size,prediction_comparison:latest?.prediction_comparison||null,roadside_configuration:meta?.roadside_configuration||null,roadside_transitions:routingLog,roadside_unrouted:routingUnrouted,roadside_summary:lastRouting?{stats:lastRouting.stats,transitions_total:lastRouting.transitions_total,terminal:lastRouting.terminal}:null,method:"Causal YOLOX detection; original image-plane engine in shadow, enhanced multi-window motion agreement with original fallback",limitations:"Cooperative replay, when selected, uses two masks from one recording, not independent camera calibration or physical alert delivery. Not calibrated physical TTC; collision or prevention not established. Alert timestamps are source-video timestamps; decoder or FPS fallback.",alerts:events.map(({event,frame})=>{return {...event,timestamp_method:frame.timestamp_method,roadside:frame.roadside?{outputs:frame.roadside.outputs,unrouted:frame.roadside.unrouted}:null,tracks:frame.tracks.filter(t=>event.ids.includes(t.id)),observed_outcome:null,source_lead_s:null,compute_adjusted_lead_s:null};})};return data;}
 // The report is a frozen snapshot of real results, never a second inference pass.
 let findingsState=null;
 function metricTile(label,value){
@@ -415,6 +346,7 @@ function metricTile(label,value){
     span.textContent=label;strong.textContent=String(value);box.append(span,strong);return box;
 }
 function tiles(id,entries){$(id).replaceChildren(...entries.map(([label,value])=>metricTile(label,value)));}
+const countWarnings=n=>n+" warning"+(n===1?"":"s");
 const seconds=v=>Number.isFinite(v)?v.toFixed(2)+" s":"—";
 const milli=v=>Number.isFinite(v)?Math.round(v)+" ms":"—";
 function pairName(e){return e.labels.map((label,i)=>cap(label)+" #"+e.ids[i]).join(" × ");}
@@ -433,27 +365,24 @@ function openFindings(){
     const data=JSON.parse(JSON.stringify(raw)), records=events.slice();
     findingsState={data,records,selected:-1};
     const s=data.run_summary,first=s.first_warning,p=s.performance,status=s.status;
-    $("findingsSource").textContent=(data.source||input?.name||"Road footage")+" · "+(data.analysis_mode==="cooperative"?"Cooperative replay":"Single camera");
-    $("findingsStatus").textContent=status==="completed"?"Analysis complete":status==="source_ended_early"?"Available frames analyzed · decoder ended early":status==="no_frames"?"No usable frames":status==="error"?"Partial results · processing stopped":"Paused snapshot · resume analysis to collect more evidence";
-    $("findingsStatus").classList.toggle("partial",status!=="completed");
+    const statusTag=$("findingsStatus");
+    statusTag.hidden=status==="completed";
+    statusTag.textContent=status==="source_ended_early"?"Partial footage":status==="no_frames"?"No frames":status==="error"?"Partial results":"Paused";
+    statusTag.classList.toggle("partial",status!=="completed");
     tiles("findingsMetrics",[["Frames analyzed",s.frames_analyzed],["Conflict episodes",s.conflict_episodes],["Warnings",s.warning_events],["Virtual displays",s.displays_activated.length+" / 2"]]);
     const firstBox=$("findingsFirst");firstBox.replaceChildren();
     if(first){
-        const row=document.createElement("div");row.className="findings-metrics three";
-        row.append(metricTile("First warning · video time",fmt(first.time,true)),metricTile("Projected time to conflict",seconds(first.ttc)),metricTile("After replay + delivery delay",seconds(first.timing_budget?.estimated_available_s)));
-        const note=document.createElement("p"),b=first.timing_budget;
-        note.className="findings-note";
-        note.textContent=(b?.estimated_available_s<=0?"The estimated response window is already exhausted. ":b?.after_reaction_s<0?"Below assumed reaction time. ":"Stopping feasibility not established. ")+"Delay includes replay computation and "+(b?.assumed_delivery_ms??150)+" ms assumed delivery; not measured roadside delivery.";
-        firstBox.append(row,note);
-    }else{const note=document.createElement("p");note.className="findings-note";note.textContent=s.frames_analyzed?"No warnings recorded in these frames. This does not establish road safety.":"No usable observations; no conclusion.";firstBox.append(note);}
+        const row=document.createElement("div");row.className="findings-metrics two";
+        row.append(metricTile("First warning · video time",fmt(first.time,true)),metricTile("Projected time to conflict",seconds(first.ttc)));
+        firstBox.append(row);
+    }else{const note=document.createElement("p");note.className="findings-note";note.textContent=s.frames_analyzed?"No warnings recorded":"No usable frames";firstBox.append(note);}
     const co=data.cooperative_comparison;$("findingsCoopSection").hidden=!co;
     if(co){
-        tiles("findingsCoop",[["View A alone",co.views.A.events_total+" warnings"],["View B alone",co.views.B.events_total+" warnings"],["Views A + B fused",co.views.fused.events_total+" warnings"]]);
-        $("findingsCross").textContent=co.cross_view_events+" cross-view warning events · "+co.cross_view_episodes+" episodes. First warnings: A "+fmt(co.views.A.first_warning,true)+", B "+fmt(co.views.B.first_warning,true)+", fused "+fmt(co.views.fused.first_warning,true)+". Two restricted views of one recording; these are not physical camera results or matched-pair lead.";
+        tiles("findingsCoop",[["View A alone",countWarnings(co.views.A.events_total)],["View B alone",countWarnings(co.views.B.events_total)],["Views A + B fused",countWarnings(co.views.fused.events_total)]]);
     }
-    $("findingsRouting").textContent="Display A: "+(s.roadside_activation_counts?.A??0)+" activations · Display B: "+(s.roadside_activation_counts?.B??0)+" activations · "+s.unrouted_entries+" unrouted entries. Virtual commands only.";
+    $("findingsRouting").textContent="Display A: "+(s.roadside_activation_counts?.A??0)+" activations · Display B: "+(s.roadside_activation_counts?.B??0)+" activations · "+s.unrouted_entries+" unrouted entries";
     $("findingsEventLayout").hidden=!records.length;$("findingsNoWarnings").hidden=!!records.length;
-    $("findingsNoWarnings").textContent="No recorded warning frames to inspect.";
+    $("findingsNoWarnings").textContent="No warning frames recorded.";
     $("findingsEvents").replaceChildren();
     records.forEach((record,i)=>{
         const e=record.event,button=document.createElement("button"),title=document.createElement("strong"),detail=document.createElement("small"),time=document.createElement("span");
@@ -462,7 +391,8 @@ function openFindings(){
     });
     tiles("findingsPerformance",[["Processing FPS",Number.isFinite(p?.processing_fps)?p.processing_fps.toFixed(1):"—"],["Mean frame latency",milli(p?.mean_frame_latency_ms)],["Detection observations",s.detections_total],["Inference calls",s.inference_calls]]);
     const compare=data.prediction_comparison;
-    $("findingsComparison").textContent=compare?"Original / enhanced warnings: "+compare.warning_events.original+" / "+compare.warning_events.enhanced+". Matched pairs: "+compare.pair_counts.earlier+" earlier, "+compare.pair_counts.same+" tied, "+compare.pair_counts.later+" later; unmatched: "+compare.pair_counts.enhanced_only+" enhanced, "+compare.pair_counts.original_only+" original. Source-time comparison, not observed crash lead.":"No prediction comparison available.";
+    $("findingsComparison").textContent=compare?"Original: "+countWarnings(compare.warning_events.original)+" · Enhanced: "+countWarnings(compare.warning_events.enhanced)+" · Matched pairs: "+compare.pair_counts.earlier+" earlier, "+compare.pair_counts.same+" tied, "+compare.pair_counts.later+" later":"";
+    $("findingsComparison").hidden=!compare;
     $("findingsDialog").showModal();
     $("findingsDialog").querySelector(".findings-body").scrollTop=0;
     if(records.length)selectFinding(0);
@@ -473,9 +403,7 @@ function selectFinding(i){
     Array.from($("findingsEvents").children).forEach((b,j)=>{b.classList.toggle("selected",i===j);b.setAttribute("aria-pressed",String(i===j));});
     $("findingPair").textContent=pairName(e)+(e.cross_view?" · A + B":"");
     $("findingTime").textContent=fmt(e.time,true)+" · F"+e.frame;
-    tiles("findingMetrics",[["Projected conflict in",seconds(e.ttc)],["Estimated conflict time",fmt(e.predicted_conflict_time,true)],["Remaining after delay",seconds(e.timing_budget?.estimated_available_s)]]);
-    const outcome=record.observed_outcome;
-    $("findingOutcome").textContent=(outcome?.kind==="contact"?"Manually marked contact "+fmt(outcome.time,true)+" · source lead "+seconds(record.source_lead_s)+" · after first-frame compute "+seconds(record.compute_adjusted_lead_s)+". Delivery and reaction not included.":outcome?.kind==="no_contact"?"Reviewer marked no contact; prevention not established.":"Contact not reviewed. Projected timing is not observed crash lead.")+" "+(e.forecast_window_s?"Motion-window sensitivity: "+e.forecast_window_s.map(v=>v.toFixed(2)).join("–")+" s.":"Forecast range not corroborated.");
+    tiles("findingMetrics",[["Projected conflict in",seconds(e.ttc)],["Estimated conflict time",fmt(e.predicted_conflict_time,true)]]);
     const devices=$("findingDevices");devices.replaceChildren();
     for(const k of ["A","B"]){
         const box=document.createElement("div"),caption=document.createElement("span"),message=document.createElement("strong"),detail=document.createElement("small"),out=record.roadside?.outputs?.[k];
