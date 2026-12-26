@@ -1,5 +1,5 @@
 """YOLOX COCO inference through OpenCV DNN; no training or network at runtime."""
-import os, math
+import os, math, time, sys
 from pathlib import Path
 import cv2
 import numpy as np
@@ -9,13 +9,15 @@ from gpu_adapter import choose_device
 ROAD_CLASSES={0:"person",1:"bicycle",2:"car",3:"motorbike",5:"bus",7:"truck"}
 
 class Detector:
-    def __init__(self,model,score=.28,backend="auto",detail="auto",gpu_device="auto"):
+    def __init__(self,model,score=.28,backend="auto",detail="auto",gpu_device="auto",pipeline="optimized"):
+        if pipeline not in ("legacy","optimized"):raise ValueError("Unknown performance pipeline.")
+        self.pipeline=pipeline
         self.model=Path(model)
         if not self.model.is_file():
             raise FileNotFoundError("Model missing. Run python setup_assets.py --model.")
         self.side=416 if "tiny" in self.model.name.lower() or "nano" in self.model.name.lower() else 640
         self.score=score; self.net=None; self.ort=None; self.backend="OpenCV CPU"
-        self.backend_note=""; self.detail=detail; self.scan_index=0; self.last_stats={}
+        self.backend_note=""; self._inference_failed=False; self.detail=detail; self.scan_index=0; self.last_stats={}
         self.requested_backend=backend; self.gpu_device_id=None; self.gpu_name=None
         if backend in ("auto","directml"):
             try:
@@ -34,7 +36,7 @@ class Detector:
                 self.input_name=self.ort.get_inputs()[0].name
                 self.gpu_device_id=device_id; self.gpu_name=device_name
                 self.backend=f"DirectML · {device_name}"
-                print(f"[Guardian] DirectML selected: {device_name} (DXGI {device_id})",flush=True)
+                print(f"[Guardian] DirectML selected: {device_name} (DXGI {device_id})",file=sys.stderr,flush=True)
             except Exception as exc:
                 self.ort=None
                 if backend=="directml":
@@ -48,6 +50,25 @@ class Detector:
             strides.append(np.full((len(grids[-1]),1),s))
         self.grid=np.concatenate(grids).astype(np.float32)
         self.strides=np.concatenate(strides).astype(np.float32)
+        self._road_ids=np.array(tuple(ROAD_CLASSES))
+        # Bounded, single-session scratch buffers. Inference stays synchronous:
+        # never submit concurrent Run calls to the same DirectML session.
+        self._padded=np.empty((self.side,self.side,3),dtype=np.uint8) if pipeline=="optimized" else None
+        self._blob=np.empty((1,3,self.side,self.side),dtype=np.float32) if pipeline=="optimized" else None
+        self._tile_cache=None
+        self._timings={}
+    def reset_stream(self):
+        self.scan_index=0; self.last_stats={}; self._timings={}; self._tile_cache=None
+    def _tile_layout(self,w,h):
+        key=(w,h,self.side)
+        if getattr(self,"pipeline","legacy")=="optimized" and self._tile_cache is not None and self._tile_cache[0]==key:
+            return self._tile_cache[1]
+        cols=max(2,math.ceil(w/(self.side*2.4))); rows=max(2,math.ceil(h/(self.side*2.4)))
+        tw=min(w,math.ceil(w/cols*1.22)); th=min(h,math.ceil(h/rows*1.22))
+        xs=np.linspace(0,w-tw,cols).round().astype(int); ys=np.linspace(0,h-th,rows).round().astype(int)
+        layout=(tw,th,[(int(x),int(y),int(x)+tw,int(y)+th) for y in ys for x in xs])
+        if getattr(self,"pipeline","legacy")=="optimized":self._tile_cache=(key,layout)
+        return layout
     def _load_cpu(self):
         self.net=cv2.dnn.readNetFromONNX(str(self.model))
         self.net.setPreferableBackend(cv2.dnn.DNN_BACKEND_OPENCV)
@@ -59,23 +80,27 @@ class Detector:
             except Exception as exc:
                 self.ort=None
                 if self.requested_backend=="directml":
+                    self._inference_failed=True
                     raise RuntimeError(f"DirectML inference failed: {exc}. Run python gpu_check.py or use --backend cpu.") from exc
                 self.gpu_device_id=None; self.gpu_name=None
                 self.backend_note="DirectML inference failed; CPU fallback."; self._load_cpu()
-        self.net.setInput(blob)
-        return self.net.forward()
+        try:
+            self.net.setInput(blob)
+            return self.net.forward()
+        except Exception:
+            self._inference_failed=True
+            raise
     def detect(self,image):
         h,w=image.shape[:2]
+        started=time.perf_counter()
+        self._timings={"prepare_ms":0.,"forward_ms":0.,"postprocess_ms":0.,"inference_calls":0}
         full=self._detect_image(image,self.score)
         enhanced=self.detail in ("full","rotating","sweep") or (self.detail=="auto" and max(w,h)>=2560)
         extra=[]; scans=0; tile_count=0
         if enhanced:
             # Uniform overlapping tiles cover the entire image, not a manually
             # selected horizon. Rotate one tile per frame to bound inference cost.
-            cols=max(2,math.ceil(w/(self.side*2.4))); rows=max(2,math.ceil(h/(self.side*2.4)))
-            tw=min(w,math.ceil(w/cols*1.22)); th=min(h,math.ceil(h/rows*1.22))
-            xs=np.linspace(0,w-tw,cols).round().astype(int); ys=np.linspace(0,h-th,rows).round().astype(int)
-            tiles=[(int(x),int(y),int(x)+tw,int(y)+th) for y in ys for x in xs]
+            tw,th,tiles=self._tile_layout(w,h)
             tile_count=len(tiles)
             # Sweep covers all tiles across multiple sampled frames. It
             # does not pretend the skipped tiles were inferred at this time.
@@ -97,22 +122,53 @@ class Detector:
             selected.append(d)
         self.last_stats={"full_frame_detections":len(full),"detail_only_detections":sum(1 for d in selected if all(iou(d.box,q.box)<.35 for q in full)),
                          "tiles_processed":scans,"tiles_total":tile_count,"detail_mode":self.detail,"backend":self.backend,"backend_note":self.backend_note,"gpu_device":self.gpu_device_id,"gpu_name":self.gpu_name}
+        self.last_stats["pipeline"]=getattr(self,"pipeline","legacy")
+        self.last_stats["stage_ms"]={**self._timings,
+            "detector_total_ms":(time.perf_counter()-started)*1000}
         return selected
-    def _detect_image(self,image,score):
+    def _prepare(self,image):
         h,w=image.shape[:2]; r=min(self.side/h,self.side/w)
-        padded=np.full((self.side,self.side,3),114,dtype=np.uint8)
         resized=cv2.resize(image,(max(1,int(w*r)),max(1,int(h*r))),interpolation=cv2.INTER_LINEAR)
-        rh,rw=resized.shape[:2]; padded[:rh,:rw]=resized
-        blob=cv2.dnn.blobFromImage(padded,1.,(self.side,self.side),swapRB=False,crop=False)
-        pred=np.asarray(self._forward(blob)).reshape(-1,85).copy()
+        rh,rw=resized.shape[:2]
+        if self.pipeline=="legacy":
+            padded=np.full((self.side,self.side,3),114,dtype=np.uint8)
+            padded[:rh,:rw]=resized
+            blob=cv2.dnn.blobFromImage(padded,1.,(self.side,self.side),swapRB=False,crop=False)
+        else:
+            self._padded.fill(114); self._padded[:rh,:rw]=resized
+            # Same uint8 BGR -> contiguous float32 NCHW conversion, scale 1.
+            np.copyto(self._blob[0],self._padded.transpose(2,0,1),casting="unsafe")
+            blob=self._blob
+        return blob,r
+    def _detect_image(self,image,score):
+        h,w=image.shape[:2]; started=time.perf_counter()
+        blob,r=self._prepare(image)
+        prepared=time.perf_counter()
+        pred=np.asarray(self._forward(blob)).reshape(-1,85)
+        forwarded=time.perf_counter()
+        out=self._decode(pred,score,h,w,r)
+        self._timings["prepare_ms"]+=(prepared-started)*1000
+        self._timings["forward_ms"]+=(forwarded-prepared)*1000
+        self._timings["postprocess_ms"]+=(time.perf_counter()-forwarded)*1000
+        self._timings["inference_calls"]+=1
+        return out
+    def _decode(self,pred,score,h,w,r):
         if len(pred)!=len(self.grid): raise RuntimeError("Unexpected YOLOX model output. Use the supplied official YOLOX ONNX.")
         # Official release exports raw center/grid offsets and log sizes.
-        pred[:,:2]=(pred[:,:2]+self.grid)*self.strides
-        pred[:,2:4]=np.exp(np.clip(pred[:,2:4],-10,10))*self.strides
+        if self.pipeline=="legacy":
+            pred=pred.copy()
+            pred[:,:2]=(pred[:,:2]+self.grid)*self.strides
+            pred[:,2:4]=np.exp(np.clip(pred[:,2:4],-10,10))*self.strides
         classes=np.argmax(pred[:,5:],axis=1)
         scores=pred[:,4]*pred[np.arange(len(pred)),5+classes]
-        keep=np.isin(classes, np.array(tuple(ROAD_CLASSES))) & (scores>=score)
+        keep=np.isin(classes,self._road_ids) & (scores>=score)
         pred=pred[keep]; classes=classes[keep]; scores=scores[keep]
+        if self.pipeline=="optimized" and len(pred):
+            # Filtering uses ONLY columns 4 onward; coordinates cannot influence
+            # this mask. Preserve candidate order, float32 math and NMS inputs.
+            grid=self.grid[keep]; strides=self.strides[keep]
+            pred[:,:2]=(pred[:,:2]+grid)*strides
+            pred[:,2:4]=np.exp(np.clip(pred[:,2:4],-10,10))*strides
         if not len(pred): return []
         xyxy=np.column_stack([pred[:,:2]-pred[:,2:4]/2,pred[:,:2]+pred[:,2:4]/2])/r
         xyxy[:,[0,2]]=np.clip(xyxy[:,[0,2]],0,w-1)
@@ -135,3 +191,4 @@ class Detector:
                 continue
             selected.append(d)
         return selected
+
